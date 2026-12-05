@@ -2,7 +2,7 @@
 
 **A JEE Main study planner, focus timer, and pixel-art companion in one web app.**
 
-[Open JEEdex](https://jeedex.vercel.app) · [Browse every recovered version](versions/README.md) · [Read the changelog](CHANGELOG.md)
+[Open JEEdex](https://jeedex.vercel.app) · [Download a release](https://github.com/Ryan-Khan/JEEdex/releases) · [Read the changelog](CHANGELOG.md)
 
 | Today on mobile | Focus on mobile |
 | --- | --- |
@@ -48,7 +48,7 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 Open [http://127.0.0.1:8000](http://127.0.0.1:8000/). Guest mode is the quickest way to try the app. Its progress is stored in the current browser profile for this site address. Hosted sign-in and sync use Supabase and depend on your deployment’s approved redirect URLs. A home-screen app or a different site address can have a separate guest storage context.
 
-The browser build contains a public anonymous Supabase client key. Keep service-role keys and OAuth secrets on the server. Test archive versions in a separate browser profile or on different local ports so their saved data stays separate from your current app.
+The browser build contains a public anonymous Supabase client key. Keep service-role keys and OAuth secrets on the server. Test older releases in a separate browser profile or on different local ports so their saved data stays separate from your current app.
 
 ## Repository map
 
@@ -58,14 +58,14 @@ The browser build contains a public anonymous Supabase client key. Keep service-
 | [manifest.webmanifest](manifest.webmanifest) and `icon-*.png` | Installable web app metadata and home-screen icons |
 | [vercel.json](vercel.json) | Static hosting configuration for the current production site |
 | [CHANGELOG.md](CHANGELOG.md) | Version-by-version changes, including milestones documented in old chats |
-| [versions/](versions/README.md) | Original web bundle, numbered versions, standalone variants, source packages, and earlier JEEdex deployments |
+| [GitHub Releases](https://github.com/Ryan-Khan/JEEdex/releases) | Original web bundle, numbered builds, alternate editions, and earlier JEEdex deployments |
 | [docs/](docs/) | App screenshots |
 
 ## From Focus / JEE to JEEdex
 
 The original build was a one-page syllabus checklist and timer. The v2 and v3 editions gave it a mobile dashboard and a separate study roadmap. The Tigger editions experimented with dark themes, goal feedback, and a pixel cat. Later versions added cloud accounts, a Pokémon partner, evolution, collections, and a handheld interface. The current JEEdex builds expanded directional motion, added mobile installation, and made the phone’s main study actions easier to reach.
 
-Start with the [original web bundle](versions/original-web/) or use the [archive index](versions/README.md) to compare versions. The archive records a chat-only milestone in the [changelog](CHANGELOG.md) when the exact build cannot be verified.
+Start with the [original web bundle](https://github.com/Ryan-Khan/JEEdex/releases/tag/original-web) or use [GitHub Releases](https://github.com/Ryan-Khan/JEEdex/releases) to compare updates and download a build. Alternate editions such as Typewriter are attached to their matching release. Entries marked **notes only** document an update whose exact app file is unavailable.
 
 ## Credits
 
