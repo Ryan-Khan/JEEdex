@@ -1,11 +1,11 @@
-# JEE Focus v3.0.1 · Startup and storage fix
+# JEE Focus v5.3 · Tigger’s Corner
 
-- Added an opening screen, a readable startup-error message, and a warning when browser storage cannot save progress.
-- Kept the v3 layout and study tools in a patched standalone HTML file.
+- Introduced the OLED-black Tigger design, pixel cat interactions, a richer clock, and a Zen layout.
+- Added a cat snack reward derived from saved study and a score view that counts checked topics toward covered marks.
 
 **Downloads**
 
-- `JEE-Focus-v3.0.1-fixed.html`
+- `JEE-Focus-v5.3.html`
 
 Run the HTML locally or extract the ZIP, then serve its folder with `python3 -m http.server 8000`. Use a separate local port or browser profile for historical builds.
 
