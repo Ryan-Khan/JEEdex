@@ -1,11 +1,11 @@
-# Original Focus / JEE
+# JEE Focus v2 · Mobile dashboard
 
-- The first web bundle put the JEE 2027 syllabus, searchable chapter and topic checklists, and a study timer on one page.
-- It stored progress in the browser and supported exporting and importing a progress file. The package included a manifest, icon, and service worker.
+- Added a seven-day study chart, a daily goal, and a dedicated mobile navigation bar.
+- Added feedback for completed topics, saved sessions, and reaching the daily goal.
 
 **Downloads**
 
-- `JEE-Focus-original-web.zip`
+- `JEE-Focus-v2-web.zip`
 
 Run the HTML locally or extract the ZIP, then serve its folder with `python3 -m http.server 8000`. Use a separate local port or browser profile for historical builds.
 
