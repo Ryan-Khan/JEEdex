@@ -1,13 +1,13 @@
-# JEE Focus v7.5 · Evolution and directional sprites
+# JEE Focus v7.6 · Charcoal and streamlined sign-in
 
-- Added study-hour and qualifying-day thresholds for voluntary evolution, with a dedicated evolution scene.
-- Began using available PMDCollab directional sheets and added species cries, footsteps, and sleep sounds.
-- Made scroll entrances replay when a section returns to view. Shipped standard and Typewriter HTML variants that share the same app data model.
+- Introduced the neutral charcoal palette, a single account-entry dialog with Google or email options, and better visibility for dark pixel sprites.
+- Kept welcome actions in normal layout across font sizes.
+- The standalone HTML and original multi-file Vercel package are both preserved.
 
 **Downloads**
 
-- `JEE-Focus-v7.5.html`
-- `JEE-Focus-v7.5-typewriter.html`
+- `JEE-Focus-v7.6.html`
+- `JEE-Focus-v7.6-vercel.zip`
 
 Run the HTML locally or extract the ZIP, then serve its folder with `python3 -m http.server 8000`. Use a separate local port or browser profile for historical builds.
 
