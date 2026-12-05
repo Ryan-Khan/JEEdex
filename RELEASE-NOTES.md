@@ -1,13 +1,11 @@
-# JEE Focus v7.6 · Charcoal and streamlined sign-in
+# JEE Focus v7.7 · Profile setup and ambient motion
 
-- Introduced the neutral charcoal palette, a single account-entry dialog with Google or email options, and better visibility for dark pixel sprites.
-- Kept welcome actions in normal layout across font sizes.
-- The standalone HTML and original multi-file Vercel package are both preserved.
+- Added profile editing for a username and optional birthday, with validation and sign-in-aware onboarding.
+- Unified the dark visual identity and added subtle scroll-driven ambient light that respects the motion preference.
 
 **Downloads**
 
-- `JEE-Focus-v7.6.html`
-- `JEE-Focus-v7.6-vercel.zip`
+- `JEE-Focus-v7.7.html`
 
 Run the HTML locally or extract the ZIP, then serve its folder with `python3 -m http.server 8000`. Use a separate local port or browser profile for historical builds.
 
