@@ -1,12 +1,13 @@
-# JEEdex · Mobile installation and onboarding
+# JEEdex · Phone navigation and timer polish
 
-- Added the web app manifest and launcher icons, immediate install guidance on iPhone and Android, and an option to reopen install guidance from Account.
-- The account prompt waits for the last welcome step and skips restored sessions.
-- Improved phone touch targets, screen-edge padding, and landscape sign-in scrolling.
+- Introduced a five-tab phone bar for Today, Plan, Focus, Rewards, and Account. Grade filters live in Plan.
+- Brought daily progress and study shortcuts to the top of Today. An active or paused session can be reopened from this screen.
+- Made the Focus clock, presets, and main controls easier to reach on narrow screens. The companion dock stays out of the phone Focus screen.
+
 
 **Downloads**
 
-- `JEEdex-mobile-install.zip`
+- `JEEdex-mobile-polish.zip`
 
 Run the HTML locally or extract the ZIP, then serve its folder with `python3 -m http.server 8000`. Use a separate local port or browser profile for historical builds.
 
