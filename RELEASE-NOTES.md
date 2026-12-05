@@ -1,12 +1,12 @@
-# JEE Focus v7.3 · Calmer onboarding
+# JEE Focus v7.4 · Exam settings and pocket console
 
-- Moved the first exam-year choice to the end of the welcome story.
-- Added a separate control dock, kept the roaming sprite inside its lane, and moved identifiers into collapsed account details.
-- Refined guest and signed-in progress separation and simplified the partner interface.
+- Moved the recurring exam milestone into Account and made year editing inline.
+- Improved spacing around evolution and XP controls.
+- Arranged the handheld’s three controls in a tactile triangular layout.
 
 **Downloads**
 
-- `JEE-Focus-v7.3.html`
+- `JEE-Focus-v7.4.html`
 
 Run the HTML locally or extract the ZIP, then serve its folder with `python3 -m http.server 8000`. Use a separate local port or browser profile for historical builds.
 
