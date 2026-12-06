@@ -8,6 +8,12 @@
 | --- | --- |
 | <img src="docs/mobile-today.png" alt="JEEdex Today page with daily goal progress, two study shortcuts, and five navigation tabs" width="280"> | <img src="docs/mobile-focus.png" alt="JEEdex Focus page with countdown, Start focus button, and session-length presets" width="280"> |
 
+## Current release
+
+The Countdown timer runs a planned session. Endless counts up until you stop it. Both modes ask for a subject and chapter, let you check in when paused, and save a topic review at the end. Countdown reminder settings are under Account.
+
+Production uses a split static site. The entry point is `index.html`, the React app is in `js/app.js`, and the theme is in `studio.css`. Serve the repository root with any static HTTP server to run it locally.
+
 ## How to use it
 
 1. **Set your target.** Finish the welcome story and choose the year of your January JEE Main attempt. Sign in to sync your account, or continue as a guest.

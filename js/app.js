@@ -161,7 +161,7 @@ function checkCovered(name,checked){
         return {...current,logs:entries};
     });
 }
-function saveReview(markTopics){
+function saveReview(){
     if(!review)return;
     if(pausedStopwatch){
         storeStopwatch({...stopwatch,checkInPending:false},Date.now());
@@ -171,7 +171,7 @@ function saveReview(markTopics){
         S(current=>current.timer?.checkInPending?{...current,timer:{...current.timer,checkInPending:false}}:current);
         return;
     }
-    const coveredTopics=markTopics?reviewTopics:[];
+    const coveredTopics=reviewTopics;
     S(current=>{
         const entry=current.logs[reviewIndex];
         if(!entry?.reviewPending||entry.date!==review.date)return current;
@@ -194,7 +194,7 @@ const reviewDialog=review?el('dialog',{
     key:pausedReview?'paused':review.date,className:'studio-topic-dialog studio-session-review',
     'aria-labelledby':'session-review-title',
     ref:dialog=>{if(dialog?.isConnected&&!dialog.open)dialog.showModal()},
-    onCancel:event=>{event.preventDefault();saveReview(false)},
+    onCancel:event=>{event.preventDefault();if(pausedReview)saveReview()},
 },
     el('h2',{id:'session-review-title'},pausedReview?'What have you covered so far?':'What did you cover?'),
     el('p',{className:'muted'},review.subject+' · '+review.chapter+' · '+fmt((pausedStopwatch?review.elapsed/1000:pausedCountdown?review.total-review.remaining:review.seconds)/60)+' studied'),
@@ -211,10 +211,8 @@ const reviewDialog=review?el('dialog',{
                 el('span',null,name,already||planned?el('small',{className:'review-topic-status'},already?'Already checked':'Planned'):null),
                 reviewChapterIndex>=0?el('small',null,topicMarks(review.subject,reviewChapterIndex,index).toFixed(2)+' est. marks'):null);
         })),
-    pausedReview?el('div',{className:'actions review-actions'},btn('Done for now',()=>saveReview(false),'primary')):el('div',{className:'actions review-actions'},
-        btn('Save time only',()=>saveReview(false)),
-        el('button',{type:'button',className:'primary',disabled:!reviewTopics.length,
-            onClick:()=>saveReview(true)},'Save covered topics'))
+    el('div',{className:'actions review-actions'},
+        btn(pausedReview?'Done for now':'Save review',()=>saveReview(),'primary'))
 ):null;
 
 useEffect(()=>{if(t?.running&&rem===0)finish()},[rem,t?.running]);

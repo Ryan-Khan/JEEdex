@@ -1,5 +1,48 @@
 # JEEdex changelog
 
+## v8.7 · Endless study sessions
+
+- Start an Endless session by choosing the subject and chapter. Pause, resume, or stop whenever you want.
+- Use the pause check-in and final topic review to record covered topics. Completed sessions appear in study history.
+- Replaced Save time only with one Save review action. You can save a review with zero completed topics.
+
+## v8.7-beta.2 · Endless chapter review preview
+
+- Added the normal subject and chapter picker to Endless.
+- Added pause check-ins and a final topic review, with saved time and confirmed roadmap topics.
+
+## v8.7-beta.1 · Endless stopwatch preview
+
+- Added the first Endless preview with a count-up timer and Start, Pause, Resume, and Stop.
+- The preview remembers elapsed time locally. This draft did not save a study-history entry.
+
+## v8.6 · Start Focus picker and scroll
+
+- Start focus opens the chapter picker and scrolls it into view.
+- Start timer begins the session after a chapter is picked. Improved the picker footer on narrow screens.
+
+## v8.5 · Chapter-only Focus setup
+
+- Removed advance subtopic selection and kept the setup to subject and chapter.
+- Kept subtopic marks and completion controls in the pause and final reviews.
+
+## v8.4 · Inline Focus setup and pause check-ins
+
+- Moved the subject and chapter picker below the timer.
+- Added a topic check-in on pause and carried those selections into the final review.
+
+## v8.3 · Focus session review
+
+- Automatically save elapsed study time and ask which topics were covered when the timer expires or Save & finish is pressed.
+- Confirmed topics appear in session history and update roadmap completion.
+
+## v8.2 · Motion, Hindi quotes, and countdown reminders
+
+- Added scroll-linked timer and XP motion and restored the original rotating Hinglish quotes.
+- Added daily countdown system notifications while JEEdex is running and calendar alerts for closed-app reminders.
+- Showed estimated chapter and subtopic marks and added a recovery download for conflicting synced copies.
+
+
 The earliest surviving build was called **Focus / JEE**. This history follows the saved builds, their original package notes, the old JEEdex chats, and the verified production snapshots. Builds, alternate editions, and release notes are published in [GitHub Releases](https://github.com/Ryan-Khan/JEEdex/releases). Entries marked **notes only** document an update whose exact app file is unavailable.
 
 ## Original Focus / JEE
