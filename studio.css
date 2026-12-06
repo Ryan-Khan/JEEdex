@@ -750,8 +750,12 @@ html[data-studio-scroll-motion] :is(
   box-shadow: none;
 }
 .studio-focus-setup > :is(h2,p), .focus-session-summary p { margin: 0; }
+.studio-focus-setup .chapter-head[aria-pressed=true] {
+  background: color-mix(in srgb,var(--panel),var(--studio-lime) 12%);
+}
 .focus-session-summary { display: grid; justify-items: center; gap: 6px; text-align: center; }
 .studio-session-review .review-count { color: var(--studio-lime); font-weight: 700; }
+.review-topic .review-topic-status { display: block; text-align: start; }
 
 /* The sign-in image already uses the header mark. Remove the legacy background behind it. */
 .auth-dialog .auth-panel .auth-emblem {
