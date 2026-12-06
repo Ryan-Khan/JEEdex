@@ -6,7 +6,7 @@ const rankedChapters=names.flatMap(s=>syllabus[s].map((c,i)=>({s,c,i,estimatedMa
     .sort(compareChapterMarks);
 const el=(tag,props,...children)=>h(tag,props,...children.flat()), btn=(text,fn,cls='')=>el('button',{onClick:fn,className:cls},text), card=(cls,...children)=>el('section',{className:'card '+cls},children), bar=(v,c)=>el('div',{className:'progress',role:'progressbar','aria-valuenow':Math.round(v),'aria-valuemin':0,'aria-valuemax':100},el('i',{style:{width:v+'%','--c':c}}));
 function Ring({v,c,text,large}){return el('div',{className:'ring'+(large?' large':''),style:{'--c':c}},el('svg',{viewBox:'0 0 120 120','aria-hidden':true},el('circle',{className:'base',cx:60,cy:60,r:51}),el('circle',{className:'arc',cx:60,cy:60,r:51,strokeDasharray:320.44,strokeDashoffset:320.44*(1-Math.min(100,Math.max(0,v))/100)})),el('div',{className:'center'},text))}
-function App(){const useState=hookState,useEffect=hookEffect;const [state,S]=useState(()=>migrateGrowth({done:{},logs:[],goal:120,...read()})),[page,P]=useState(pageFromHash()),[sub,U]=useState('Physics'),[filter,F]=useState('all'),[query,Q]=useState(''),[only,O]=useState(false),[open,B]=useState({}),[duration,D]=useState(45),[focusSelection,FS]=useState({subject:'Physics',chapter:'',topics:[]}),[pick,PK]=useState(false),[pq,PQ]=useState(''),[grade,GR]=useState('roadmap'),[now,N]=useState(Date.now()),[toast,T]=useState(''),[accuracy,A]=useState(()=>read().accuracy??80),[attempt,AT]=useState(()=>read().attempt??90),[immersive,I]=useState(false),[appearance,AP]=useState('dark'),[includeDeferred,ID]=useState(true),[noticePermission,NP]=useState(()=>typeof Notification==='undefined'?'unsupported':Notification.permission),[accountRev,AR]=useState(0),[email,EM]=useState(''),[yearPick,YP]=useState(()=>Number(read().examYear)||2027),[yearEditing,YE]=useState(false);
+function App(){const useState=hookState,useEffect=hookEffect;const [state,S]=useState(()=>migrateGrowth({done:{},logs:[],goal:120,...read()})),[page,P]=useState(pageFromHash()),[sub,U]=useState('Physics'),[filter,F]=useState('all'),[query,Q]=useState(''),[only,O]=useState(false),[open,B]=useState({}),[duration,D]=useState(45),[focusSelection,FS]=useState({subject:'Physics',chapter:'',topics:[]}),[pq,PQ]=useState(''),[grade,GR]=useState('roadmap'),[now,N]=useState(Date.now()),[toast,T]=useState(''),[accuracy,A]=useState(()=>read().accuracy??80),[attempt,AT]=useState(()=>read().attempt??90),[immersive,I]=useState(false),[appearance,AP]=useState('dark'),[includeDeferred,ID]=useState(true),[noticePermission,NP]=useState(()=>typeof Notification==='undefined'?'unsupported':Notification.permission),[accountRev,AR]=useState(0),[email,EM]=useState(''),[yearPick,YP]=useState(()=>Number(read().examYear)||2027),[yearEditing,YE]=useState(false);
 useEffect(()=>{const fn=e=>S(x=>{const next=e.detail;if(!next||!Array.isArray(next.party)||!Array.isArray(next.boxes))return x;return {...x,pokemonPC:pcLayout({...x,pokemonPC:next})}});window.addEventListener('jee-pc-box-update',fn);return()=>window.removeEventListener('jee-pc-box-update',fn)},[]);
 useEffect(()=>{const reveal=e=>S(x=>x.pokemonRevealed&&x.pokemonStarter?x:{...x,pokemonRevealed:true,pokemonStarter:e.detail?.starter||null,pokemonEvolutionStage:0});const seen=e=>S(x=>({...x,pokemonSurprises:pendingSurprises(x).filter(id=>id!==Number(e.detail?.id))}));const evolve=e=>S(x=>{if(Number(x.pokemonStarter)!==Number(e.detail?.starter))return x;const line=knownLine(x.pokemonStarter)||e.detail?.line;if(growthStage(x,line)!==e.detail?.expectedStage)return x;return evolvePartner(x,line)});window.addEventListener?.('jee-pokemon-evolve',evolve);window.addEventListener?.('jee-pokemon-surprise-seen',seen);window.addEventListener?.('jee-pokemon-reveal',reveal);return()=>{window.removeEventListener?.('jee-pokemon-evolve',evolve);window.removeEventListener?.('jee-pokemon-reveal',reveal);window.removeEventListener?.('jee-pokemon-surprise-seen',seen)}},[]);
 useEffect(()=>{const seed=window.jeeAccount?.info()?.profile?.member_id||window.jeeAccount?.info()?.guestId||'guest';S(x=>grantSurprises(x,seed));},[state.logs,state.pokemonRevealed,state.pokemonStarter,accountRev]);
@@ -56,6 +56,7 @@ function finish(){
         if(seconds>0){
             const entry={subject:timer.subject,chapter:timer.chapter||null,topic:timer.topic||null,seconds,date};
             if(Array.isArray(timer.topics))entry.topics=timer.topics;
+            if(Array.isArray(timer.coveredTopics))entry.coveredTopics=timer.coveredTopics;
             if(chapterTopics(entry.subject,entry.chapter).length)entry.reviewPending=true;
             next.logs=[...current.logs,entry];
         }
@@ -63,17 +64,36 @@ function finish(){
     });
 }
 
-const [reviewTopics,setReviewTopics]=useState([]);
 const reviewIndex=logs.findIndex(entry=>entry.reviewPending);
-const review=logs[reviewIndex];
+const finalReview=logs[reviewIndex];
+const pausedReview=!finalReview&&t&&!t.running&&t.checkInPending;
+const review=finalReview||(pausedReview?t:null);
 const reviewChapterIndex=review?syllabus[review.subject]?.findIndex(([title])=>title===review.chapter):-1;
 const reviewOptions=review?chapterTopics(review.subject,review.chapter):[];
 const plannedTopics=review?.topic==='Entire chapter'?reviewOptions:review?.topics||[review?.topic];
-useEffect(()=>{setReviewTopics([])},[review?.date]);
+const reviewTopics=reviewOptions.filter(name=>review?.coveredTopics?.includes(name));
 
+function checkCovered(name,checked){
+    const coveredTopics=checked?[...new Set([...reviewTopics,name])]:reviewTopics.filter(topic=>topic!==name);
+    S(current=>{
+        if(pausedReview){
+            if(current.timer?.running||!current.timer?.checkInPending)return current;
+            return {...current,timer:{...current.timer,coveredTopics}};
+        }
+        const entry=current.logs[reviewIndex];
+        if(!entry?.reviewPending||entry.date!==finalReview?.date)return current;
+        const entries=current.logs.slice();
+        entries[reviewIndex]={...entry,coveredTopics};
+        return {...current,logs:entries};
+    });
+}
 function saveReview(markTopics){
     if(!review)return;
-    const coveredTopics=markTopics?reviewOptions.filter((_,i)=>reviewTopics.includes(i)):[];
+    if(pausedReview){
+        S(current=>current.timer?.checkInPending?{...current,timer:{...current.timer,checkInPending:false}}:current);
+        return;
+    }
+    const coveredTopics=markTopics?reviewTopics:[];
     S(current=>{
         const entry=current.logs[reviewIndex];
         if(!entry?.reviewPending||entry.date!==review.date)return current;
@@ -83,47 +103,60 @@ function saveReview(markTopics){
         revisedLogs[reviewIndex]=updated;
         const done={...current.done};
         if(reviewChapterIndex>=0){
-            for(const index of reviewTopics){
-                if(markTopics&&reviewOptions[index])done[key(entry.subject,reviewChapterIndex,index)]=true;
-            }
+            reviewOptions.forEach((name,index)=>{
+                if(coveredTopics.includes(name))done[key(entry.subject,reviewChapterIndex,index)]=true;
+            });
         }
         return {...current,logs:revisedLogs,done};
     });
-    setReviewTopics([]);
     notify(coveredTopics.length?'Session saved and roadmap updated.':'Study time saved.');
 }
 
 const reviewDialog=review?el('dialog',{
-    key:review.date,className:'studio-topic-dialog studio-session-review',
+    key:pausedReview?'paused':review.date,className:'studio-topic-dialog studio-session-review',
     'aria-labelledby':'session-review-title',
     ref:dialog=>{if(dialog?.isConnected&&!dialog.open)dialog.showModal()},
     onCancel:event=>{event.preventDefault();saveReview(false)},
 },
-    el('h2',{id:'session-review-title'},'What did you cover?'),
-    el('p',{className:'muted'},review.subject+' · '+review.chapter+' · '+fmt(review.seconds/60)+' studied'),
-    el('p',null,'Your time is saved. Check the topics you finished to update your roadmap.'),
+    el('h2',{id:'session-review-title'},pausedReview?'What have you covered so far?':'What did you cover?'),
+    el('p',{className:'muted'},review.subject+' · '+review.chapter+' · '+fmt((pausedReview?review.total-review.remaining:review.seconds)/60)+' studied'),
+    el('p',{className:'review-count',role:'status'},reviewTopics.length+' of '+reviewOptions.length+' topics covered'),
+    el('p',null,pausedReview?'Check the topics you’ve finished so far. You can update your list when you finish the session.':'Your time is saved. Confirm the topics you finished to update your roadmap.'),
     el('fieldset',{className:'review-topics'},
         el('legend',null,'Covered topics'),
         reviewOptions.map((name,index)=>{
             const already=!!state.done[key(review.subject,reviewChapterIndex,index)];
             const planned=plannedTopics.includes(name);
             return el('label',{className:'review-topic',key:index},
-                el('input',{type:'checkbox',checked:reviewTopics.includes(index),
-                    onChange:event=>{
-                        const checked=event.target.checked;
-                        setReviewTopics(items=>checked?[...items,index]:items.filter(item=>item!==index));
-                    }}),
+                el('input',{type:'checkbox',checked:reviewTopics.includes(name),
+                    onChange:event=>checkCovered(name,event.target.checked)}),
                 el('span',null,name),
                 already||planned?el('small',null,already?'Already checked':'Planned'):null);
         })),
-    el('div',{className:'actions review-actions'},
+    pausedReview?el('div',{className:'actions review-actions'},btn('Done for now',()=>saveReview(false),'primary')):el('div',{className:'actions review-actions'},
         btn('Save time only',()=>saveReview(false)),
         el('button',{type:'button',className:'primary',disabled:!reviewTopics.length,
             onClick:()=>saveReview(true)},'Save covered topics'))
 ):null;
 
 useEffect(()=>{if(t?.running&&rem===0)finish()},[rem,t?.running]);
-function toggle(confirmed=false){if(!state.timer){if(confirmed!==true){PK(true);return}if(!chapter||!topics.length)return}N(Date.now());S(x=>{let a=x.timer;if(!a)a={total:duration*60,remaining:duration*60,subject:ss,chapter,topic,topics,running:true,end:Date.now()+duration*60000};else if(a.running)a={...a,running:false,remaining:Math.max(0,Math.ceil((a.end-Date.now())/1000))};else a={...a,running:true,end:Date.now()+a.remaining*1000};return {...x,timer:a}})}
+function toggle(){
+    if(!t&&!chapter){
+        document.getElementById('focus-setup-title')?.focus();
+        return;
+    }
+    const now=Date.now();
+    if(t?.running&&t.end<=now){finish();return;}
+    N(now);
+    S(current=>{
+        const timer=current.timer;
+        if(!timer)return {...current,timer:{total:duration*60,remaining:duration*60,subject:ss,chapter,
+            topic:topic||'Entire chapter',topics:topics.length?topics:availableTopics,running:true,end:now+duration*60000}};
+        if(timer.running)return {...current,timer:{...timer,running:false,checkInPending:!!chapterTopics(timer.subject,timer.chapter).length,
+            remaining:Math.max(0,Math.ceil((timer.end-now)/1000))}};
+        return {...current,timer:{...timer,running:true,checkInPending:false,end:now+timer.remaining*1000}};
+    });
+}
  const hindi=word=>el('span',{lang:'hi',className:'studio-hindi'},word);
 const hero=(k,title,accent,desc)=>el('div',{className:'hero studio-page-hero'},el('div',{className:'eyebrow'},k),el('h1',null,title,' ',el('span',null,accent)),el('p',{className:'muted'},desc));
 const subjects=names.map((s,i)=>{const p=progress(s);return card('span4 subject-card',el('div',{className:'row'},el('div',null,el('div',{className:'label'},s),el('div',{className:'metric'},p.chap,'/',syllabus[s].length),el('div',{className:'muted'},'chapters completed')),h(Ring,{v:p.p,c:colors[i],text:p.p+'%'})),bar(p.p,colors[i]),el('div',{className:'row'},el('small',{className:'muted'},p.d+' of '+p.n+' topics'),btn('Explore →',()=>jump(s))))});
@@ -248,13 +281,12 @@ function studyFrom(subject,title,topic){
     FS({subject,chapter:title,topics:topic==='Entire chapter'?available:available.filter(name=>name===topic)});
     PQ('');
     GR('roadmap');
-    PK(true);
+    go('session');
 }function chapterRow({c,i,rank,estimatedMarks}){const ts=c[1].split(';'),n=ts.filter((_,j)=>state.done[key(sub,i,j)]).length,id=sub+i,expanded=open[id]??!!query.trim(),complete=n===ts.length;return el('article',{className:'chapter '+(expanded?'open ':'')+(complete?'complete':''),id:'ch-'+id,key:id,'data-estimated-marks':estimatedMarks,style:{'--subject':subjectTone}},el('button',{className:'chapter-head',onClick:()=>B(x=>({...x,[id]:!expanded})),'aria-expanded':expanded,'aria-controls':'topics-'+id},el('span',{className:'rank'},complete?'✓':String(rank).padStart(2,'0')),el('div',{className:'chapter-title'},el('h3',null,c[0]),el('span',{className:'chapter-meta'},complete?'Completed':n?'In progress':'Not started',' · ',ts.length,' topics'),page==='class12'&&xiNeeds[sub]?.[i]?el('small',{className:'dependency'},'Class 11 foundation: '+xiNeeds[sub][i]):null),el('div',{className:'chapter-metrics'},el('div',{className:'chapter-score'},chapterCovered(sub,i,state.done).toFixed(1),el('span',null,' / ',estimatedMarks.toFixed(1),' estimated marks')),bar(n/ts.length*100,subjectTone),el('small',{className:'muted'},n,' of ',ts.length,' complete')),el('span',{className:'chev','aria-hidden':true},'⌄')),el('div',{className:'chapter-body',id:'topics-'+id,'aria-hidden':!expanded},el('div',null,el('div',{className:'topics'},el('div',{className:'topics-heading'},el('strong',null,'Topic checklist'),el('span',null,'Estimated marks per topic')),ts.map((topic,j)=>el('div',{className:'topic '+(state.done[key(sub,i,j)]?'checked':''),key:j},el('input',{type:'checkbox',checked:!!state.done[key(sub,i,j)],tabIndex:expanded?0:-1,onChange:e=>{const checked=e.target.checked;S(x=>({...x,done:{...x.done,[key(sub,i,j)]:checked}}));notify((checked?'+':'−')+topicMarks(sub,i,j).toFixed(2)+' estimated marks · '+topic)}}),el('span',{className:'topic-name'},topic),el('span',{className:'topic-value'},(state.done[key(sub,i,j)]?'✓ ':'+')+topicMarks(sub,i,j).toFixed(2)),el('button',{className:'study-play',type:'button',tabIndex:expanded?0:-1,onClick:()=>studyFrom(sub,c[0],topic),'aria-label':'Study '+topic},'▶'))),el('button',{className:'study-chapter',type:'button',tabIndex:expanded?0:-1,onClick:()=>studyFrom(sub,c[0],'Entire chapter')},'अभी पढ़ना है? · Study chapter →')))))}
-const closePicker=()=>{document.querySelector('.studio-topic-dialog')?.close();PK(false)};
-const picker=pick?el('dialog',{className:'focus-pick studio-topic-dialog','aria-label':'Study-session setup',
-    ref:dialog=>{if(dialog?.isConnected&&!dialog.open)dialog.showModal()},
-    onCancel:e=>{e.preventDefault();closePicker()}},
-el('div',{className:'row'},el('div',null,el('span',{className:'label'},'FOCUS / ROADMAP'),el('h2',null,'Choose what to study')),el('button',{type:'button','aria-label':'Close study-session setup',onClick:closePicker},'×')),el('div',{className:'tabs'},names.map(n=>el('button',{key:n,type:'button',className:ss===n?'selected':'','aria-pressed':ss===n,onClick:()=>selectFocusSubject(n)},n))),el('div',{className:'tabs'},[['class11','Class 11'],['class12','Class 12'],['roadmap','Combined']].map(([g,n])=>el('button',{
+const picker=!t?el('section',{className:'focus-pick studio-focus-setup','aria-labelledby':'focus-setup-title'},
+el('h2',{id:'focus-setup-title',tabIndex:-1},'Choose your subject and chapter'),
+el('p',{className:'muted'},'Pick a chapter. Select subtopics if you want to narrow your plan.'),
+el('div',{className:'tabs'},names.map(n=>el('button',{key:n,type:'button',className:ss===n?'selected':'','aria-pressed':ss===n,onClick:()=>selectFocusSubject(n)},n))),el('div',{className:'tabs'},[['class11','Class 11'],['class12','Class 12'],['roadmap','Combined']].map(([g,n])=>el('button',{
         key:g,type:'button',className:grade===g?'selected':'','aria-pressed':grade===g,
         onClick:()=>{
             GR(g);
@@ -272,10 +304,10 @@ el('div',{className:'row'},el('div',null,el('span',{className:'label'},'FOCUS / 
     availableTopics.map((name,index)=>el('label',{key:name,className:'focus-topic'+(topics.includes(name)?' chosen':'')},
         el('input',{type:'checkbox',checked:topics.includes(name),
             onChange:e=>checkFocusTopic(name,e.target.checked)}),
-        el('span',null,name),el('span',{className:'focus-mark'},topicMarks(ss,i,index).toFixed(2)+' est. marks')))):null))),el('div',{className:'row'},el('label',null,'Minutes ',el('input',{type:'number',min:1,max:180,value:duration,onChange:e=>D(Math.max(1,Math.min(180,Math.round(+e.target.value||1))))})),el('p',{className:'focus-topic-count',role:'status'},chapter?
-    topics.length+' of '+availableTopics.length+' subtopics selected':'Choose a chapter'),
-    el('button',{type:'button',className:'primary',disabled:!topics.length,
-        onClick:()=>{closePicker();toggle(true);go('session')}},'Begin studying →'))) : null;const roadmap=el('div',{className:'roadmap-page'},picker,hero('STUDY PLAN / '+scope,scope==='All chapters'?'Your roadmap.':scope+'.','At your pace.',page==='class12'?'All Class 12 chapter groups are included. Filter by prerequisites when you need to.':page==='class11'?'Start with high-return foundations; then move into dependent and longer chapters.':el('span',null,'Choose a chapter, ',hindi('फिर'),' take it one topic at a time.')),el('nav',{className:'grade-tabs','aria-label':'Grade filter'},[['class11','Class 11'],['class12','Class 12'],['shared','Combined']].map(([p,label])=>{
+        el('span',null,name),el('span',{className:'focus-mark'},topicMarks(ss,i,index).toFixed(2)+' est. marks')))):null))),el('div',{className:'row'},el('p',{className:'focus-topic-count',role:'status'},chapter?
+    (topics.length?topics.length+' of '+availableTopics.length+' subtopics selected':'Entire chapter'):'Choose a chapter'),
+    el('button',{type:'button',className:'primary',disabled:!chapter,
+        onClick:toggle},'Start focus'))) : null;const roadmap=el('div',{className:'roadmap-page'},hero('STUDY PLAN / '+scope,scope==='All chapters'?'Your roadmap.':scope+'.','At your pace.',page==='class12'?'All Class 12 chapter groups are included. Filter by prerequisites when you need to.':page==='class11'?'Start with high-return foundations; then move into dependent and longer chapters.':el('span',null,'Choose a chapter, ',hindi('फिर'),' take it one topic at a time.')),el('nav',{className:'grade-tabs','aria-label':'Grade filter'},[['class11','Class 11'],['class12','Class 12'],['shared','Combined']].map(([p,label])=>{
         const active=page===p||(p==='shared'&&page==='roadmap');
         return el('a',{key:p,href:'#'+p,className:active?'active':'','aria-current':active?'page':undefined},label);
     })),page==='class12'?el('section',{className:'grade-note card'},el('div',{className:'row'},el('div',null,el('strong',null,includeDeferred?'All '+class12Count+' Class 12 chapter groups':'Independent study · '+(class12Count-deferredCount)+' groups'),el('p',{className:'muted'},includeDeferred?deferredCount+' groups need Class 11 revision. Mixed-grade groups are under Combined.':deferredCount+' groups hidden. Basic algebra and same-grade prerequisites still apply.')),btn(includeDeferred?'Independent only':'Show all Class 12',()=>{ID(!includeDeferred);F('all');Q('');O(false)}))):page==='shared'?el('p',{className:'muted grade-note'},'Includes Class 11, Class 12, and chapters that cover both grades.'):null,
@@ -283,7 +315,10 @@ el('div',{className:'row'},el('div',null,el('span',{className:'label'},'FOCUS / 
  el('div',{className:'road-layout'},el('aside',{className:'road-sidebar'},el('div',{className:'sidebar-heading'},'Priorities by estimated marks'),el('div',{className:'priority-menu'},['all','1','2','3'].map((v,i)=>el('button',{key:v,'aria-pressed':filter===v,className:filter===v?'current':'',onClick:()=>F(v)},el('span',null,i?priorityLabels[i]:'All priorities'),el('small',null,i?selectedItems.filter(x=>x.priority===i).length:selectedItems.length)))),el('div',{className:'sidebar-summary'},el('div',{className:'label'},scope+' · '+sub),el('strong',null,activeScope.done,' / ',activeScope.count),el('small',null,'topics completed'),bar(activeScope.count?activeScope.done/activeScope.count*100:0,subjectTone),el('p',{className:'muted'},activeScope.earned.toFixed(1)+' of '+activeScope.marks.toFixed(1)+' estimated marks covered'))),el('div',{className:'road-content'},el('div',{className:'road-content-heading'},el('div',null,el('div',{className:'label'},scope),el('h2',null,sub)),el('span',{className:'muted result-count','aria-live':'polite'},visibleItems.length+' chapters')),el('div',{className:'filters'},el('input',{type:'search',placeholder:'Find a chapter or topic…',name:'roadmap-search',autoComplete:'off',value:query,onChange:e=>Q(e.target.value),'aria-label':'Search'}),el('select',{value:filter,onChange:e=>F(e.target.value),'aria-label':'Priority'},['all','1','2','3'].map((v,i)=>el('option',{value:v,key:v},i?priorityLabels[i]:'All priorities'))),el('button',{onClick:()=>O(!only),className:only?'primary':'','aria-pressed':only},only?'Unfinished ✓':'Unfinished')),visibleItems.length? [1,2,3].map(p=>{const items=visibleItems.filter(x=>x.priority===p);if(!items.length)return null;const completed=items.filter(({c,i})=>c[1].split(';').every((_,j)=>state.done[key(sub,i,j)])).length;return el('section',{className:'priority-group',key:p,style:{'--priority':priorityColors[p]}},el('div',{className:'priority-heading'},el('div',null,el('h3',null,el('i',null),priorityLabels[p]),el('p',{className:'muted'},priorityDesc[p])),el('small',null,completed,' / ',items.length,' complete')),el('div',{className:'chapter-list'},items.map(chapterRow)))}):el('div',{className:'card no-results'},el('h3',null,'No matching chapters'),el('p',{className:'muted'},'Try another search or reset your filters.'),btn('Clear filters',()=>{F('all');Q('');O(false);ID(true)})))));
 const timerTotal=t?.total||duration*60, timerPct=rem/timerTotal, clockText=(rem>=3600?String(Math.floor(rem/3600))+':':'')+String(Math.floor(rem/60)%60).padStart(2,'0')+':'+String(rem%60).padStart(2,'0'), endAt=t?.running?new Date(t.end):new Date(Date.now()+rem*1000), timerStatus=t?t.running?'Studying · '+t.subject:'Paused · '+t.subject:'Ready to study';
 const dial=el('div',{className:'clock-dial '+(t?.running?'running':'')},el('svg',{viewBox:'0 0 300 300','aria-hidden':true},el('circle',{className:'dial-base',cx:150,cy:150,r:136}),Array.from({length:60},(_,i)=>el('line',{key:i,x1:150,y1:i%5===0?25:29,x2:150,y2:35,transform:'rotate('+i*6+' 150 150)',className:i%5===0?'tick major':'tick'})),el('circle',{className:'dial-arc',cx:150,cy:150,r:136,strokeDasharray:854.513,strokeDashoffset:854.513*(1-timerPct),transform:'rotate(-90 150 150)'})),el('div',{className:'clock-face'},el('div',{className:'clock-status'},el('i',{className:t?.running?'live-dot':'idle-dot'}),timerStatus),el('div',{className:'clock-time '+(rem>=3600?'hours':'')},clockText),el('div',{className:'clock-end'},t&&!t.running?'Timer paused':(t?'Ends at ':'Finishes at ')+endAt.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})),el('div',{className:'clock-caption'},t?fmt((timerTotal-rem)/60)+' studied':'FOCUS TIMER')));
-const session=el('div',{className:'focus-page'},picker,hero('FOCUS SESSION','Study with','focus.',el('span',null,'Choose what to study ',hindi('और'),' give it your full attention.')),el('div',{className:'grid focus-grid'},card('span7 timer clock-card',el('div',{className:'row clock-top'},el('div',null,el('span',{className:'label'},'FOCUS / CLOCK'),el('h2',null,'Timer'),el('h1',{className:'phone-focus-title'},'Focus')),btn(immersive?'Exit zen':'Zen mode',()=>I(!immersive),'zen-button')),dial,t?.topic?el('p',{className:'phone-focus-topic'},t.topic):null,el('div',{className:'clock-controls'},el('button',{disabled:!t,onClick:()=>{if(confirm('Discard this session?')){N(Date.now());S(x=>{let y={...x};delete y.timer;return y})}},className:'clock-action cancel'},'Cancel'),el('button',{onClick:toggle,className:'clock-action '+(t?.running?'pause':'start')},t?.running?'Pause':t?'Resume':'Start focus')),el('button',{disabled:!t,onClick:finish,className:'save-session'},'Save & finish'),el('div',{className:'timer-setup '+(t?'locked':'')},el('div',{className:'label'},'SESSION LENGTH'),el('div',{className:'preset-row'},[15,25,45,60,90].map(m=>el('button',{key:m,disabled:!!t,onClick:()=>{D(m);N(Date.now())},className:duration===m?'chosen':'','aria-pressed':duration===m},m+'m'))),el('div',{className:'row timer-options'},el('label',null,'Custom minutes',el('input',{type:'number',min:1,max:180,step:1,value:duration,disabled:!!t,onChange:e=>{if(e.target.value!=='')D(Math.max(1,Math.min(180,Math.round(+e.target.value))));N(Date.now())}})),el('div',{className:'focus-subject-field'},el('span',{className:'muted'},'Study topics'),el('button',{className:'study-chapter',disabled:!!t,onClick:()=>PK(true)},t?(t.topic||t.subject):(focusSelectionLabel||'Choose topics')+' ⌄')))),el('p',{className:'timer-note'},'Your countdown continues when you switch pages or return to the app.')),el('div',{className:'span5 focus-side'},card('today-focus',el('div',{className:'label'},'YOUR DAY'),el('div',{className:'row'},el('div',null,el('div',{className:'metric'},fmt(today)),el('p',{className:'muted'},'of '+fmt(goal)+' daily goal')),h(Ring,{v:today/goal*100,c:'#83e2b4',text:Math.min(100,Math.round(today/goal*100))+'%'})),bar(Math.min(100,today/goal*100),'#83e2b4'),el('p',{className:'muted'},logs.filter(l=>dateKey(l.date)===dateKey(Date.now())).length+' sessions today')),tools,card('focus-note',el('span',{className:'pixel-paw','aria-hidden':true},'✦'),el('h2',null,'Small steps count.'),el('p',{className:'muted'},'Take a break, ',hindi('फिर'),' come back at your own pace.')))));
+const session=el('div',{className:'focus-page'},hero('FOCUS SESSION','Study with','focus.',el('span',null,'Choose what to study ',hindi('और'),' give it your full attention.')),el('div',{className:'grid focus-grid'},card('span7 timer clock-card',el('div',{className:'row clock-top'},el('div',null,el('span',{className:'label'},'FOCUS / CLOCK'),el('h2',null,'Timer'),el('h1',{className:'phone-focus-title'},'Focus')),btn(immersive?'Exit zen':'Zen mode',()=>I(!immersive),'zen-button')),dial,el('div',{className:'focus-session-summary'},
+        el('p',{className:'focus-session-chapter'},t?(t.subject+' · '+(t.chapter||'Focus session')):(chapter?ss+' · '+chapter:'Choose a subject and chapter below')),
+        t?el('p',{className:'muted'},(t.coveredTopics?.length||0)+(t.coveredTopics?.length===1?' topic':' topics')+' covered so far'):null,
+        t&&!t.running&&chapterTopics(t.subject,t.chapter).length?btn('Review topics',()=>S(current=>current.timer?{...current,timer:{...current.timer,checkInPending:true}}:current)):null),el('div',{className:'clock-controls'},el('button',{disabled:!t,onClick:()=>{if(confirm('Discard this session?')){N(Date.now());S(x=>{let y={...x};delete y.timer;return y})}},className:'clock-action cancel'},'Cancel'),el('button',{onClick:toggle,className:'clock-action '+(t?.running?'pause':'start')},t?.running?'Pause':t?'Resume':'Start focus')),el('button',{disabled:!t,onClick:finish,className:'save-session'},'Save & finish'),el('div',{className:'timer-setup '+(t?'locked':'')},el('div',{className:'label'},'SESSION LENGTH'),el('div',{className:'preset-row'},[15,25,45,60,90].map(m=>el('button',{key:m,disabled:!!t,onClick:()=>{D(m);N(Date.now())},className:duration===m?'chosen':'','aria-pressed':duration===m},m+'m'))),el('div',{className:'row timer-options'},el('label',null,'Custom minutes',el('input',{type:'number',min:1,max:180,step:1,value:duration,disabled:!!t,onChange:e=>{if(e.target.value!=='')D(Math.max(1,Math.min(180,Math.round(+e.target.value))));N(Date.now())}})),el('p',{className:'muted'},t?(t.topic||''):(focusSelectionLabel||'')))),picker,el('p',{className:'timer-note'},'Your countdown continues when you switch pages or return to the app.')),el('div',{className:'span5 focus-side'},card('today-focus',el('div',{className:'label'},'YOUR DAY'),el('div',{className:'row'},el('div',null,el('div',{className:'metric'},fmt(today)),el('p',{className:'muted'},'of '+fmt(goal)+' daily goal')),h(Ring,{v:today/goal*100,c:'#83e2b4',text:Math.min(100,Math.round(today/goal*100))+'%'})),bar(Math.min(100,today/goal*100),'#83e2b4'),el('p',{className:'muted'},logs.filter(l=>dateKey(l.date)===dateKey(Date.now())).length+' sessions today')),tools,card('focus-note',el('span',{className:'pixel-paw','aria-hidden':true},'✦'),el('h2',null,'Small steps count.'),el('p',{className:'muted'},'Take a break, ',hindi('फिर'),' come back at your own pace.')))));
 const ac=window.jeeAccount, info=ac?.info()||{}, signed=!!info.user, accountPage=el('div',{className:'account-page'},hero('YOUR PROFILE','Your study','record.',el('span',null,'Your account, study stats, ',hindi('और'),' preferences.')),el('div',{className:'grid'},card('span12 account-identity',el('div',{className:'row'},el('div',null,el('div',{className:'label'},signed?'REGISTERED ACCOUNT':'GUEST PROFILE'),el('h2',null,signed?(info.profile?.username||info.user.user_metadata?.full_name||info.user.email||'Student'):'Your study space'),el('p',{className:'muted'},signed?(info.user.email||'Signed in'):'Study without an account or register to sync across devices.')),el('div',{className:'account-avatar','aria-hidden':true},'✦')),el('details',{className:'member-details'},el('summary',null,'Account details'),el('div',{className:'account-id'},el('span',{className:'label'},'Member ID'),el('code',null,info.profile?.member_id||info.guestId||'Local only'),btn('Copy ID',()=>ac?.copyID(),'quiet'))),btn('Add to Home Screen',()=>window.jeeMobileInstall?.open(),'quiet mobile-install-entry'),null,btn(state.pokemonRevealed?'View partner':'Reveal partner',()=>window.jeePokemon?.open()),el('p',{className:'account-status',role:'status'},info.message||'Local mode'),signed?el('div',{className:'actions'},btn('Edit profile',()=>window.jeeProfileDialog?.open()),btn('Sign out',()=>ac.signOut()),btn('Sync now',()=>ac.save()),info.hasBackup?btn('Download sync recovery',()=>ac.downloadProgress(true)):null,info.conflict?btn('Use cloud copy',()=>ac.restore()):null,info.conflict?btn('Keep this device’s copy',()=>ac.overwrite(),'primary'):null):el('div',{className:'account-login account-entry'},el('div',{className:'account-entry-copy'},el('strong',null,'Make this space yours.'),el('p',{className:'muted'},'Keep your study history, achievements and companion together.')),el('div',{className:'actions'},btn('Sign in or create account',()=>window.jeeAuthDialog.open(),'primary')),el('small',{className:'muted'},'No password needed. Guest mode is always available.')),null),card('span4 account-stat',el('div',{className:'label'},'Lifetime study'),el('div',{className:'metric'},fmt(studySeconds(logs)/60)),el('p',{className:'muted'},logs.length+' saved sessions')),card('span4 account-stat',el('div',{className:'label'},'Current streak'),el('div',{className:'metric'},st.current,' days'),el('p',{className:'muted'},'Best · '+st.best+' days')),card('span4 account-stat',el('div',{className:'label'},'Tokens available'),el('div',{className:'metric'},wallet),el('p',{className:'muted'},tokensEarned(logs)+' earned · '+spentTokens(state)+' spent')),card('span6 account-stat',el('div',{className:'label'},'Marks coverage'),el('div',{className:'metric'},covered.toFixed(1),' / 300'),bar(covered/3,'#83e2b4'),el('p',{className:'muted'},'Estimated net marks · '+estimate.toFixed(1))),card('span6 account-stat',el('div',{className:'label'},'Roadmap progress'),el('div',{className:'metric'},total,' / ',all),bar(total/all*100,'#91c9f1'),el('p',{className:'muted'},names.reduce((a,s)=>a+progress(s).d,0)+' topics completed')),card('span12 accomplishments-card',el('details',{className:'accomplishments'},el('summary',null,el('div',{className:'accomplishments-icon','aria-hidden':true},'✦'),el('div',{className:'accomplishments-title'},el('h2',null,'Accomplishments'),el('p',{className:'muted'},unlocked.length+' of '+awards.length+' unlocked · शाबाश!')),el('span',{className:'accomplishments-chevron','aria-hidden':true},'⌄')),el('div',{className:'accomplishments-content'},el('p',{className:'muted'},'A streak counts days with at least 30 minutes of saved study. Earned badges stay with you.'),el('div',{className:'accomplishments-list'},awards.map(a=>{const got=unlocked.some(x=>x.id===a.id);return el('div',{key:a.id,className:'accomplishment-row '+(got?'earned':'locked')},el('div',{className:'award-icon',style:{'--award':a.tone}},a.icon),el('div',{className:'accomplishment-info'},el('h3',null,a.name),el('p',{className:'muted'},a.desc),bar(got?100:Math.min(100,a.value/a.target*100),a.tone)),el('span',{className:'award-status'},got?'Unlocked':Math.min(100,Math.floor(a.value/a.target*100))+'%'))})))))) ,el('div',{className:'grid section'},subjects),el('div',{className:'grid section'},countdown),el('div',{className:'grid section'},handheld),reminderSettings,el('div',{className:'account-preferences card section'},btn('Appearance preferences',()=>window.jeePreferences?.open()),btn('Download progress',()=>ac?.downloadProgress())));
 return el('div',{className:'app-shell page-'+page+' '+(immersive&&page==='session'?'zen':'')},el('a',{href:'#app-main',className:'studio-skip',onClick:e=>{
         e.preventDefault();document.getElementById('app-main')?.focus();

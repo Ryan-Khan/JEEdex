@@ -741,6 +741,17 @@ html[data-studio-scroll-motion] :is(
 .review-topic input { width: 18px; height: 18px; accent-color: var(--studio-lime); }
 .review-topic small { color: var(--muted); text-align: end; }
 .review-actions { justify-content: flex-end; }
+.studio-focus-setup {
+  width: 100%;
+  max-height: none;
+  margin-top: 1rem;
+  padding: clamp(12px,3vw,20px);
+  box-sizing: border-box;
+  box-shadow: none;
+}
+.studio-focus-setup > :is(h2,p), .focus-session-summary p { margin: 0; }
+.focus-session-summary { display: grid; justify-items: center; gap: 6px; text-align: center; }
+.studio-session-review .review-count { color: var(--studio-lime); font-weight: 700; }
 
 /* The sign-in image already uses the header mark. Remove the legacy background behind it. */
 .auth-dialog .auth-panel .auth-emblem {
