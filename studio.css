@@ -768,6 +768,19 @@ html[data-studio-scroll-motion] :is(
 .focus-session-summary { display: grid; justify-items: center; gap: 6px; text-align: center; }
 .studio-session-review .review-count { color: var(--studio-lime); font-weight: 700; }
 .review-topic .review-topic-status { display: block; text-align: start; }
+.focus-mode-tabs { justify-content: center; margin: 0 0 16px; }
+.focus-mode-tabs button { min-height: 44px; }
+.stopwatch-face {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: clamp(180px,36vw,320px);
+  gap: 8px;
+  text-align: center;
+}
+.stopwatch-face p { margin: 0; }
+.stopwatch-time { font-size: clamp(42px,9vw,88px); font-variant-numeric: tabular-nums; }
+.stopwatch-controls button { min-width: 90px; min-height: 44px; }
 
 /* The sign-in image already uses the header mark. Remove the legacy background behind it. */
 .auth-dialog .auth-panel .auth-emblem {

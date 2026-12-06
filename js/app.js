@@ -25,6 +25,41 @@ useEffect(()=>{
         shared:'Combined roadmap',session:'Focus timer',rewards:'Rewards',account:'Account'};
     document.title='JEEdex · '+(title[page]||title.home);
 },[page]);
+const stopwatchKey=()=>(window.jeeAccount?.storageKey()||K)+':stopwatch';
+function readStopwatch(){
+    try{
+        const saved=JSON.parse(localStorage.getItem(stopwatchKey()));
+        if(saved&&['running','paused','stopped'].includes(saved.status)&&Number.isFinite(saved.elapsed)&&saved.elapsed>=0
+            &&(saved.status!=='running'||Number.isFinite(saved.startedAt)))return saved;
+    }catch{}
+    return null;
+}
+const [stopwatch,setStopwatch]=useState(readStopwatch);
+const stopwatchActive=stopwatch?.status==='running'||stopwatch?.status==='paused';
+const [focusMode,setFocusMode]=useState(()=>stopwatchActive&&!state.timer?'endless':'countdown');
+const elapsedAt=time=>!stopwatch?0:stopwatch.elapsed+(stopwatch.status==='running'?Math.max(0,time-stopwatch.startedAt):0);
+function storeStopwatch(next,time){
+    try{localStorage.setItem(stopwatchKey(),JSON.stringify(next))}
+    catch{document.documentElement.dataset.storageUnavailable='true'}
+    setStopwatch(next);
+    N(time);
+}
+function toggleStopwatch(){
+    const at=Date.now();
+    if(stopwatch?.status==='running')storeStopwatch({status:'paused',elapsed:elapsedAt(at)},at);
+    else storeStopwatch({status:'running',elapsed:stopwatch?.status==='paused'?stopwatch.elapsed:0,startedAt:at},at);
+}
+function stopStopwatch(){
+    if(!stopwatchActive)return;
+    const at=Date.now();
+    storeStopwatch({status:'stopped',elapsed:elapsedAt(at)},at);
+}
+useEffect(()=>{
+    if(stopwatch?.status!=='running')return;
+    const id=setInterval(()=>N(Date.now()),250);
+    return ()=>clearInterval(id);
+},[stopwatch?.status]);
+
 const t=state.timer;useEffect(()=>{document.documentElement.dataset.studying=(!!t?.running||immersive&&page==='session')?'true':'false'},[t?.running,immersive,page]);const rem=t?Math.max(0,Math.min(t.total,t.running?Math.ceil((t.end-now)/1000):t.remaining)):duration*60;
 const [setupOpen,setSetupOpen]=useState(false);
 const {subject:ss,chapter}=focusSelection;
@@ -292,6 +327,8 @@ const visibleItems=selectedItems.filter(({c,i,priority})=>{const n=c[1].split(';
 const scopeStats=s=>{const items=scoped(s);let count=0,done=0,chap=0,marks=0,earned=0;items.forEach(({c,i})=>{const ts=c[1].split(';'),n=ts.filter((_,j)=>state.done[key(s,i,j)]).length;count+=ts.length;done+=n;chap+=n===ts.length?1:0;marks+=chapterMarks(s,i);earned+=chapterCovered(s,i,state.done)});return {count,done,chap,marks,earned,chapters:items.length}};
 const activeScope=scopeStats(sub), subjectTone=colors[names.indexOf(sub)];
 function studyFrom(subject,title){
+    if(stopwatchActive){go('session');return}
+    setFocusMode('countdown');
     if(state.timer){go('session');return}
     FS({subject,chapter:title});
     PQ('');
@@ -325,7 +362,26 @@ el('div',{className:'tabs'},names.map(n=>el('button',{key:n,type:'button',classN
  el('div',{className:'road-layout'},el('aside',{className:'road-sidebar'},el('div',{className:'sidebar-heading'},'Priorities by estimated marks'),el('div',{className:'priority-menu'},['all','1','2','3'].map((v,i)=>el('button',{key:v,'aria-pressed':filter===v,className:filter===v?'current':'',onClick:()=>F(v)},el('span',null,i?priorityLabels[i]:'All priorities'),el('small',null,i?selectedItems.filter(x=>x.priority===i).length:selectedItems.length)))),el('div',{className:'sidebar-summary'},el('div',{className:'label'},scope+' · '+sub),el('strong',null,activeScope.done,' / ',activeScope.count),el('small',null,'topics completed'),bar(activeScope.count?activeScope.done/activeScope.count*100:0,subjectTone),el('p',{className:'muted'},activeScope.earned.toFixed(1)+' of '+activeScope.marks.toFixed(1)+' estimated marks covered'))),el('div',{className:'road-content'},el('div',{className:'road-content-heading'},el('div',null,el('div',{className:'label'},scope),el('h2',null,sub)),el('span',{className:'muted result-count','aria-live':'polite'},visibleItems.length+' chapters')),el('div',{className:'filters'},el('input',{type:'search',placeholder:'Find a chapter or topic…',name:'roadmap-search',autoComplete:'off',value:query,onChange:e=>Q(e.target.value),'aria-label':'Search'}),el('select',{value:filter,onChange:e=>F(e.target.value),'aria-label':'Priority'},['all','1','2','3'].map((v,i)=>el('option',{value:v,key:v},i?priorityLabels[i]:'All priorities'))),el('button',{onClick:()=>O(!only),className:only?'primary':'','aria-pressed':only},only?'Unfinished ✓':'Unfinished')),visibleItems.length? [1,2,3].map(p=>{const items=visibleItems.filter(x=>x.priority===p);if(!items.length)return null;const completed=items.filter(({c,i})=>c[1].split(';').every((_,j)=>state.done[key(sub,i,j)])).length;return el('section',{className:'priority-group',key:p,style:{'--priority':priorityColors[p]}},el('div',{className:'priority-heading'},el('div',null,el('h3',null,el('i',null),priorityLabels[p]),el('p',{className:'muted'},priorityDesc[p])),el('small',null,completed,' / ',items.length,' complete')),el('div',{className:'chapter-list'},items.map(chapterRow)))}):el('div',{className:'card no-results'},el('h3',null,'No matching chapters'),el('p',{className:'muted'},'Try another search or reset your filters.'),btn('Clear filters',()=>{F('all');Q('');O(false);ID(true)})))));
 const timerTotal=t?.total||duration*60, timerPct=rem/timerTotal, clockText=(rem>=3600?String(Math.floor(rem/3600))+':':'')+String(Math.floor(rem/60)%60).padStart(2,'0')+':'+String(rem%60).padStart(2,'0'), endAt=t?.running?new Date(t.end):new Date(Date.now()+rem*1000), timerStatus=t?t.running?'Studying · '+t.subject:'Paused · '+t.subject:'Ready to study';
 const dial=el('div',{className:'clock-dial '+(t?.running?'running':'')},el('svg',{viewBox:'0 0 300 300','aria-hidden':true},el('circle',{className:'dial-base',cx:150,cy:150,r:136}),Array.from({length:60},(_,i)=>el('line',{key:i,x1:150,y1:i%5===0?25:29,x2:150,y2:35,transform:'rotate('+i*6+' 150 150)',className:i%5===0?'tick major':'tick'})),el('circle',{className:'dial-arc',cx:150,cy:150,r:136,strokeDasharray:854.513,strokeDashoffset:854.513*(1-timerPct),transform:'rotate(-90 150 150)'})),el('div',{className:'clock-face'},el('div',{className:'clock-status'},el('i',{className:t?.running?'live-dot':'idle-dot'}),timerStatus),el('div',{className:'clock-time '+(rem>=3600?'hours':'')},clockText),el('div',{className:'clock-end'},t&&!t.running?'Timer paused':(t?'Ends at ':'Finishes at ')+endAt.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})),el('div',{className:'clock-caption'},t?fmt((timerTotal-rem)/60)+' studied':'FOCUS TIMER')));
-const session=el('div',{className:'focus-page'},hero('FOCUS SESSION','Study with','focus.',el('span',null,'Choose what to study ',hindi('और'),' give it your full attention.')),el('div',{className:'grid focus-grid'},card('span7 timer clock-card',el('div',{className:'row clock-top'},el('div',null,el('span',{className:'label'},'FOCUS / CLOCK'),el('h2',null,'Timer'),el('h1',{className:'phone-focus-title'},'Focus')),btn(immersive?'Exit zen':'Zen mode',()=>I(!immersive),'zen-button')),dial,el('div',{className:'focus-session-summary'},
+const stopwatchSeconds=Math.floor(elapsedAt(now)/1000);
+const stopwatchHours=Math.floor(stopwatchSeconds/3600);
+const stopwatchMinutes=Math.floor(stopwatchSeconds/60)%60;
+const stopwatchClock=(stopwatchHours?stopwatchHours+':':'')+
+    String(stopwatchMinutes).padStart(2,'0')+':'+String(stopwatchSeconds%60).padStart(2,'0');
+const stopwatchStatus={running:'Studying',paused:'Paused',stopped:'Total study time'}[stopwatch?.status]||'Ready to study';
+const focusModePicker=el('div',{className:'tabs focus-mode-tabs',role:'group','aria-label':'Timer mode'},
+    el('button',{type:'button','aria-pressed':focusMode==='countdown',disabled:stopwatchActive,
+        className:focusMode==='countdown'?'selected':'',onClick:()=>setFocusMode('countdown')},'Countdown'),
+    el('button',{type:'button','aria-pressed':focusMode==='endless',disabled:!!t,
+        className:focusMode==='endless'?'selected':'',onClick:()=>setFocusMode('endless')},'Endless'));
+const stopwatchCard=card('span7 timer clock-card stopwatch-card',focusModePicker,
+    el('div',{className:'stopwatch-face'},
+        el('p',{className:'clock-status',role:'status'},stopwatchStatus),
+        el('div',{className:'clock-time stopwatch-time','aria-label':'Elapsed study time'},stopwatchClock)),
+    el('div',{className:'clock-controls stopwatch-controls'},
+        btn(stopwatch?.status==='running'?'Pause':stopwatch?.status==='paused'?'Resume':stopwatch?'Start again':'Start',toggleStopwatch,'primary stopwatch-toggle'),
+        el('button',{type:'button',className:'stopwatch-stop',disabled:!stopwatchActive,onClick:stopStopwatch},'Stop')));
+
+const session=el('div',{className:'focus-page'},hero('FOCUS SESSION','Study with','focus.',el('span',null,'Choose what to study ',hindi('और'),' give it your full attention.')),el('div',{className:'grid focus-grid'},focusMode==='endless'?stopwatchCard:card('span7 timer clock-card',focusModePicker,el('div',{className:'row clock-top'},el('div',null,el('span',{className:'label'},'FOCUS / CLOCK'),el('h2',null,'Timer'),el('h1',{className:'phone-focus-title'},'Focus')),btn(immersive?'Exit zen':'Zen mode',()=>I(!immersive),'zen-button')),dial,el('div',{className:'focus-session-summary'},
         el('p',{className:'focus-session-chapter'},t?(t.subject+' · '+(t.chapter||'Focus session')):(chapter?ss+' · '+chapter:'Choose a subject and chapter below')),
         t?el('p',{className:'muted'},(t.coveredTopics?.length||0)+(t.coveredTopics?.length===1?' topic':' topics')+' covered so far'):null,
         t&&!t.running&&chapterTopics(t.subject,t.chapter).length?btn('Review topics',()=>S(current=>current.timer?{...current,timer:{...current.timer,checkInPending:true}}:current)):null),el('div',{className:'clock-controls'},el('button',{disabled:!t,onClick:()=>{if(confirm('Discard this session?')){N(Date.now());S(x=>{let y={...x};delete y.timer;return y})}},className:'clock-action cancel'},'Cancel'),el('button',{onClick:t?toggle:openChapterPicker,'aria-expanded':t?undefined:setupOpen,'aria-controls':!t&&setupOpen?'focus-setup':undefined,className:'clock-action '+(t?.running?'pause':'start')},t?.running?'Pause':t?'Resume':'Start focus')),el('button',{disabled:!t,onClick:finish,className:'save-session'},'Save & finish'),el('div',{className:'timer-setup '+(t?'locked':'')},el('div',{className:'label'},'SESSION LENGTH'),el('div',{className:'preset-row'},[15,25,45,60,90].map(m=>el('button',{key:m,disabled:!!t,onClick:()=>{D(m);N(Date.now())},className:duration===m?'chosen':'','aria-pressed':duration===m},m+'m'))),el('div',{className:'row timer-options'},el('label',null,'Custom minutes',el('input',{type:'number',min:1,max:180,step:1,value:duration,disabled:!!t,onChange:e=>{if(e.target.value!=='')D(Math.max(1,Math.min(180,Math.round(+e.target.value))));N(Date.now())}})),)),picker,el('p',{className:'timer-note'},'Your countdown continues when you switch pages or return to the app.')),el('div',{className:'span5 focus-side'},card('today-focus',el('div',{className:'label'},'YOUR DAY'),el('div',{className:'row'},el('div',null,el('div',{className:'metric'},fmt(today)),el('p',{className:'muted'},'of '+fmt(goal)+' daily goal')),h(Ring,{v:today/goal*100,c:'#83e2b4',text:Math.min(100,Math.round(today/goal*100))+'%'})),bar(Math.min(100,today/goal*100),'#83e2b4'),el('p',{className:'muted'},logs.filter(l=>dateKey(l.date)===dateKey(Date.now())).length+' sessions today')),tools,card('focus-note',el('span',{className:'pixel-paw','aria-hidden':true},'✦'),el('h2',null,'Small steps count.'),el('p',{className:'muted'},'Take a break, ',hindi('फिर'),' come back at your own pace.')))));
