@@ -750,6 +750,18 @@ html[data-studio-scroll-motion] :is(
   box-shadow: none;
 }
 .studio-focus-setup > :is(h2,p), .focus-session-summary p { margin: 0; }
+.focus-setup-header,.focus-setup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.focus-setup-header h2 { flex: 1; margin: 0; }
+.focus-setup-close { flex: 0 0 auto; min-width: 44px; min-height: 44px; }
+.focus-setup-actions .focus-topic-count { flex: 1 1 135px; min-width: 0; overflow-wrap: anywhere; }
+.focus-setup-actions .primary { flex: 0 0 auto; min-height: 44px; white-space: nowrap; margin-inline-start: auto; }
+.studio-focus-setup .focus-pick-list { max-height: min(38dvh, 350px); }
 .studio-focus-setup .chapter-head[aria-pressed=true] {
   background: color-mix(in srgb,var(--panel),var(--studio-lime) 12%);
 }
