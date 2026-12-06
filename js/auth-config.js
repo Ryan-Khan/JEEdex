@@ -1,0 +1,1 @@
+window.JEE_AUTH_CONFIG={"url": "https://xgpmgkweaseuiiauapvb.supabase.co", "key": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhncG1na3dlYXNldWlpYXVhcHZiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0NzkyNDUsImV4cCI6MjExMjA1NTI0NX0.PSgyNcVC6cdUXsR7k6j0JFqpjAsRz-D337PrsfhGyks"};
