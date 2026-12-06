@@ -46,13 +46,28 @@ function storeStopwatch(next,time){
 }
 function toggleStopwatch(){
     const at=Date.now();
-    if(stopwatch?.status==='running')storeStopwatch({status:'paused',elapsed:elapsedAt(at)},at);
-    else storeStopwatch({status:'running',elapsed:stopwatch?.status==='paused'?stopwatch.elapsed:0,startedAt:at},at);
+    if(stopwatch?.status==='running'){
+        storeStopwatch({...stopwatch,status:'paused',elapsed:elapsedAt(at),
+            checkInPending:!!chapterTopics(stopwatch.subject,stopwatch.chapter).length},at);
+    }else if(stopwatch?.status==='paused'){
+        storeStopwatch({...stopwatch,status:'running',startedAt:at,checkInPending:false},at);
+    }else openChapterPicker();
+}
+function startStopwatch(){
+    if(!chapter||state.timer||stopwatchActive)return;
+    const at=Date.now();
+    storeStopwatch({status:'running',elapsed:0,startedAt:at,subject:ss,chapter,
+        topic:'Entire chapter',topics:chapterTopics(ss,chapter)},at);
 }
 function stopStopwatch(){
     if(!stopwatchActive)return;
     const at=Date.now();
-    storeStopwatch({status:'stopped',elapsed:elapsedAt(at)},at);
+    const elapsed=elapsedAt(at);
+    const seconds=Math.floor(elapsed/1000);
+    if(seconds>0&&chapterTopics(stopwatch.subject,stopwatch.chapter).length){
+        S(current=>recordFinishedStudy(current,stopwatch,seconds,at));
+    }
+    storeStopwatch({...stopwatch,status:'stopped',elapsed,checkInPending:false},at);
 }
 useEffect(()=>{
     if(stopwatch?.status!=='running')return;
@@ -75,7 +90,7 @@ function openChapterPicker(){
     else setSetupOpen(true);
 }
 function focusClock(){
-    const control=document.querySelector('.clock-action:is(.start,.pause)');
+    const control=document.querySelector('.clock-action:is(.start,.pause),.stopwatch-toggle');
     control?.focus({preventScroll:true});
     control?.scrollIntoView({block:'center',behavior:focusScrollBehavior()});
 }
@@ -95,6 +110,15 @@ function selectFocusSubject(subject){
 }
 const selectFocusChapter=title=>FS({subject:ss,chapter:title});
 
+function recordFinishedStudy(current,session,seconds,date){
+    if(seconds<=0)return current;
+    const entry={subject:session.subject,chapter:session.chapter||null,topic:session.topic||null,seconds,date};
+    if(Array.isArray(session.topics))entry.topics=session.topics;
+    if(Array.isArray(session.coveredTopics))entry.coveredTopics=session.coveredTopics;
+    if(chapterTopics(entry.subject,entry.chapter).length)entry.reviewPending=true;
+    return {...current,logs:[...current.logs,entry]};
+}
+
 function finish(){
     const date=Date.now();
     S(current=>{
@@ -102,23 +126,18 @@ function finish(){
         if(!timer)return current;
         const remaining=timer.running?Math.max(0,Math.min(timer.total,Math.ceil((timer.end-date)/1000))):timer.remaining;
         const seconds=timer.total-remaining;
-        const next={...current};
+        const next={...recordFinishedStudy(current,timer,seconds,date)};
         delete next.timer;
-        if(seconds>0){
-            const entry={subject:timer.subject,chapter:timer.chapter||null,topic:timer.topic||null,seconds,date};
-            if(Array.isArray(timer.topics))entry.topics=timer.topics;
-            if(Array.isArray(timer.coveredTopics))entry.coveredTopics=timer.coveredTopics;
-            if(chapterTopics(entry.subject,entry.chapter).length)entry.reviewPending=true;
-            next.logs=[...current.logs,entry];
-        }
         return next;
     });
 }
 
 const reviewIndex=logs.findIndex(entry=>entry.reviewPending);
 const finalReview=logs[reviewIndex];
-const pausedReview=!finalReview&&t&&!t.running&&t.checkInPending;
-const review=finalReview||(pausedReview?t:null);
+const pausedStopwatch=!finalReview&&stopwatch?.status==='paused'&&stopwatch.checkInPending;
+const pausedCountdown=!finalReview&&t&&!t.running&&t.checkInPending;
+const pausedReview=pausedStopwatch||pausedCountdown;
+const review=finalReview||(pausedStopwatch?stopwatch:pausedCountdown?t:null);
 const reviewChapterIndex=review?syllabus[review.subject]?.findIndex(([title])=>title===review.chapter):-1;
 const reviewOptions=review?chapterTopics(review.subject,review.chapter):[];
 const plannedTopics=review?.topic==='Entire chapter'?[]:review?.topics||[review?.topic];
@@ -126,6 +145,10 @@ const reviewTopics=reviewOptions.filter(name=>review?.coveredTopics?.includes(na
 
 function checkCovered(name,checked){
     const coveredTopics=checked?[...new Set([...reviewTopics,name])]:reviewTopics.filter(topic=>topic!==name);
+    if(pausedStopwatch){
+        storeStopwatch({...stopwatch,coveredTopics},Date.now());
+        return;
+    }
     S(current=>{
         if(pausedReview){
             if(current.timer?.running||!current.timer?.checkInPending)return current;
@@ -140,6 +163,10 @@ function checkCovered(name,checked){
 }
 function saveReview(markTopics){
     if(!review)return;
+    if(pausedStopwatch){
+        storeStopwatch({...stopwatch,checkInPending:false},Date.now());
+        return;
+    }
     if(pausedReview){
         S(current=>current.timer?.checkInPending?{...current,timer:{...current.timer,checkInPending:false}}:current);
         return;
@@ -170,7 +197,7 @@ const reviewDialog=review?el('dialog',{
     onCancel:event=>{event.preventDefault();saveReview(false)},
 },
     el('h2',{id:'session-review-title'},pausedReview?'What have you covered so far?':'What did you cover?'),
-    el('p',{className:'muted'},review.subject+' · '+review.chapter+' · '+fmt((pausedReview?review.total-review.remaining:review.seconds)/60)+' studied'),
+    el('p',{className:'muted'},review.subject+' · '+review.chapter+' · '+fmt((pausedStopwatch?review.elapsed/1000:pausedCountdown?review.total-review.remaining:review.seconds)/60)+' studied'),
     el('p',{className:'review-count',role:'status'},reviewTopics.length+' of '+reviewOptions.length+' topics covered'),
     el('p',null,pausedReview?'Check the topics you’ve finished so far. You can update your list when you finish the session.':'Your time is saved. Confirm the topics you finished to update your roadmap.'),
     el('fieldset',{className:'review-topics'},
@@ -328,7 +355,6 @@ const scopeStats=s=>{const items=scoped(s);let count=0,done=0,chap=0,marks=0,ear
 const activeScope=scopeStats(sub), subjectTone=colors[names.indexOf(sub)];
 function studyFrom(subject,title){
     if(stopwatchActive){go('session');return}
-    setFocusMode('countdown');
     if(state.timer){go('session');return}
     FS({subject,chapter:title});
     PQ('');
@@ -336,7 +362,7 @@ function studyFrom(subject,title){
     go('session');
     setSetupOpen(true);
 }function chapterRow({c,i,rank,estimatedMarks}){const ts=c[1].split(';'),n=ts.filter((_,j)=>state.done[key(sub,i,j)]).length,id=sub+i,expanded=open[id]??!!query.trim(),complete=n===ts.length;return el('article',{className:'chapter '+(expanded?'open ':'')+(complete?'complete':''),id:'ch-'+id,key:id,'data-estimated-marks':estimatedMarks,style:{'--subject':subjectTone}},el('button',{className:'chapter-head',onClick:()=>B(x=>({...x,[id]:!expanded})),'aria-expanded':expanded,'aria-controls':'topics-'+id},el('span',{className:'rank'},complete?'✓':String(rank).padStart(2,'0')),el('div',{className:'chapter-title'},el('h3',null,c[0]),el('span',{className:'chapter-meta'},complete?'Completed':n?'In progress':'Not started',' · ',ts.length,' topics'),page==='class12'&&xiNeeds[sub]?.[i]?el('small',{className:'dependency'},'Class 11 foundation: '+xiNeeds[sub][i]):null),el('div',{className:'chapter-metrics'},el('div',{className:'chapter-score'},chapterCovered(sub,i,state.done).toFixed(1),el('span',null,' / ',estimatedMarks.toFixed(1),' estimated marks')),bar(n/ts.length*100,subjectTone),el('small',{className:'muted'},n,' of ',ts.length,' complete')),el('span',{className:'chev','aria-hidden':true},'⌄')),el('div',{className:'chapter-body',id:'topics-'+id,'aria-hidden':!expanded},el('div',null,el('div',{className:'topics'},el('div',{className:'topics-heading'},el('strong',null,'Topic checklist'),el('span',null,'Estimated marks per topic')),ts.map((topic,j)=>el('div',{className:'topic '+(state.done[key(sub,i,j)]?'checked':''),key:j},el('input',{type:'checkbox',checked:!!state.done[key(sub,i,j)],tabIndex:expanded?0:-1,onChange:e=>{const checked=e.target.checked;S(x=>({...x,done:{...x.done,[key(sub,i,j)]:checked}}));notify((checked?'+':'−')+topicMarks(sub,i,j).toFixed(2)+' estimated marks · '+topic)}}),el('span',{className:'topic-name'},topic),el('span',{className:'topic-value'},(state.done[key(sub,i,j)]?'✓ ':'+')+topicMarks(sub,i,j).toFixed(2)))),el('button',{className:'study-chapter',type:'button',tabIndex:expanded?0:-1,onClick:()=>studyFrom(sub,c[0])},'अभी पढ़ना है? · Study chapter →')))))}
-const picker=!t&&setupOpen?el('section',{
+const picker=!t&&!stopwatchActive&&setupOpen?el('section',{
         id:'focus-setup',className:'focus-pick studio-focus-setup','aria-labelledby':'focus-setup-title',
         onKeyDown:event=>{if(event.key==='Escape'){event.preventDefault();closeChapterPicker()}},
     },
@@ -354,7 +380,7 @@ el('div',{className:'tabs'},names.map(n=>el('button',{key:n,type:'button',classN
     .sort((a,b)=>chapterMarks(ss,b.i)-chapterMarks(ss,a.i)||a.i-b.i).map(({c,i},rank)=>el('article',{key:i,className:'chapter '+(chapter===c[0]?'open':'')},el('button',{type:'button',className:'chapter-head','aria-pressed':chapter===c[0],onClick:()=>selectFocusChapter(c[0])},el('span',{className:'rank'},String(rank+1).padStart(2,'0')),el('h3',null,c[0]),el('span',{className:'focus-mark'},chapterMarks(ss,i).toFixed(1)+' est. marks'),el('span',{'aria-hidden':true},chapter===c[0]?'✓':''))))),
     el('div',{className:'focus-setup-actions'},el('p',{className:'focus-topic-count',role:'status'},chapter||'Choose a chapter'),
     el('button',{type:'button',className:'primary',disabled:!chapter,
-        onClick:()=>{setSetupOpen(false);toggle();requestAnimationFrame(focusClock)}},'Start timer'))) : null;const roadmap=el('div',{className:'roadmap-page'},hero('STUDY PLAN / '+scope,scope==='All chapters'?'Your roadmap.':scope+'.','At your pace.',page==='class12'?'All Class 12 chapter groups are included. Filter by prerequisites when you need to.':page==='class11'?'Start with high-return foundations; then move into dependent and longer chapters.':el('span',null,'Choose a chapter, ',hindi('फिर'),' take it one topic at a time.')),el('nav',{className:'grade-tabs','aria-label':'Grade filter'},[['class11','Class 11'],['class12','Class 12'],['shared','Combined']].map(([p,label])=>{
+        onClick:()=>{setSetupOpen(false);if(focusMode==='endless')startStopwatch();else toggle();requestAnimationFrame(focusClock)}},'Start timer'))) : null;const roadmap=el('div',{className:'roadmap-page'},hero('STUDY PLAN / '+scope,scope==='All chapters'?'Your roadmap.':scope+'.','At your pace.',page==='class12'?'All Class 12 chapter groups are included. Filter by prerequisites when you need to.':page==='class11'?'Start with high-return foundations; then move into dependent and longer chapters.':el('span',null,'Choose a chapter, ',hindi('फिर'),' take it one topic at a time.')),el('nav',{className:'grade-tabs','aria-label':'Grade filter'},[['class11','Class 11'],['class12','Class 12'],['shared','Combined']].map(([p,label])=>{
         const active=page===p||(p==='shared'&&page==='roadmap');
         return el('a',{key:p,href:'#'+p,className:active?'active':'','aria-current':active?'page':undefined},label);
     })),page==='class12'?el('section',{className:'grade-note card'},el('div',{className:'row'},el('div',null,el('strong',null,includeDeferred?'All '+class12Count+' Class 12 chapter groups':'Independent study · '+(class12Count-deferredCount)+' groups'),el('p',{className:'muted'},includeDeferred?deferredCount+' groups need Class 11 revision. Mixed-grade groups are under Combined.':deferredCount+' groups hidden. Basic algebra and same-grade prerequisites still apply.')),btn(includeDeferred?'Independent only':'Show all Class 12',()=>{ID(!includeDeferred);F('all');Q('');O(false)}))):page==='shared'?el('p',{className:'muted grade-note'},'Includes Class 11, Class 12, and chapters that cover both grades.'):null,
@@ -376,10 +402,12 @@ const focusModePicker=el('div',{className:'tabs focus-mode-tabs',role:'group','a
 const stopwatchCard=card('span7 timer clock-card stopwatch-card',focusModePicker,
     el('div',{className:'stopwatch-face'},
         el('p',{className:'clock-status',role:'status'},stopwatchStatus),
-        el('div',{className:'clock-time stopwatch-time','aria-label':'Elapsed study time'},stopwatchClock)),
+        el('div',{className:'clock-time stopwatch-time','aria-label':'Elapsed study time'},stopwatchClock),
+        stopwatch?.chapter?el('p',{className:'muted'},stopwatch.subject+' · '+stopwatch.chapter):null),
     el('div',{className:'clock-controls stopwatch-controls'},
         btn(stopwatch?.status==='running'?'Pause':stopwatch?.status==='paused'?'Resume':stopwatch?'Start again':'Start',toggleStopwatch,'primary stopwatch-toggle'),
-        el('button',{type:'button',className:'stopwatch-stop',disabled:!stopwatchActive,onClick:stopStopwatch},'Stop')));
+        el('button',{type:'button',className:'stopwatch-stop',disabled:!stopwatchActive,onClick:stopStopwatch},'Stop')),
+    picker);
 
 const session=el('div',{className:'focus-page'},hero('FOCUS SESSION','Study with','focus.',el('span',null,'Choose what to study ',hindi('और'),' give it your full attention.')),el('div',{className:'grid focus-grid'},focusMode==='endless'?stopwatchCard:card('span7 timer clock-card',focusModePicker,el('div',{className:'row clock-top'},el('div',null,el('span',{className:'label'},'FOCUS / CLOCK'),el('h2',null,'Timer'),el('h1',{className:'phone-focus-title'},'Focus')),btn(immersive?'Exit zen':'Zen mode',()=>I(!immersive),'zen-button')),dial,el('div',{className:'focus-session-summary'},
         el('p',{className:'focus-session-chapter'},t?(t.subject+' · '+(t.chapter||'Focus session')):(chapter?ss+' · '+chapter:'Choose a subject and chapter below')),
