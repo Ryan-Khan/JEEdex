@@ -721,6 +721,26 @@ html[data-studio-scroll-motion] :is(
 .history-row p {
   overflow-wrap: anywhere;
 }
+.studio-session-review {
+  width: min(560px, calc(100% - 32px));
+  padding: clamp(16px,4vw,28px);
+}
+.studio-session-review h2 { margin-block: 0 .45rem; }
+.review-topics { min-inline-size: 0; border: 0; padding: 0; margin: 1rem 0; }
+.review-topics legend { padding: 0; color: var(--muted); }
+.review-topic {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  min-height: 44px;
+  gap: .65rem;
+  padding: .5rem .65rem;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+.review-topic input { width: 18px; height: 18px; accent-color: var(--studio-lime); }
+.review-topic small { color: var(--muted); text-align: end; }
+.review-actions { justify-content: flex-end; }
 
 /* The sign-in image already uses the header mark. Remove the legacy background behind it. */
 .auth-dialog .auth-panel .auth-emblem {

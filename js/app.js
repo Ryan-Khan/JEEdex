@@ -27,7 +27,7 @@ useEffect(()=>{
 },[page]);
 const t=state.timer;useEffect(()=>{document.documentElement.dataset.studying=(!!t?.running||immersive&&page==='session')?'true':'false'},[t?.running,immersive,page]);const rem=t?Math.max(0,Math.min(t.total,t.running?Math.ceil((t.end-now)/1000):t.remaining)):duration*60;
 const {subject:ss,chapter,topics:pickedTopics}=focusSelection;
-const chapterTopics=(subject,title)=>syllabus[subject].find(([name])=>name===title)?.[1].split(';')||[];
+const chapterTopics=(subject,title)=>syllabus[subject]?.find(([name])=>name===title)?.[1].split(';')||[];
 const availableTopics=chapterTopics(ss,chapter);
 const topics=availableTopics.filter(name=>pickedTopics.includes(name));
 const entireChapter=availableTopics.length>0&&topics.length===availableTopics.length;
@@ -44,7 +44,84 @@ function checkFocusTopic(name,checked){
     FS(current=>({...current,topics:checked?[...current.topics,name]:current.topics.filter(topic=>topic!==name)}));
 }
 
-function finish(){S(x=>{const a=x.timer;if(!a)return x;const r=a.running?Math.max(0,Math.min(a.total,Math.ceil((a.end-Date.now())/1000))):a.remaining;const y={...x,logs:[...x.logs,...(a.total>r?[{subject:a.subject,chapter:a.chapter||null,topic:a.topic||null,...(Array.isArray(a.topics)?{topics:a.topics}:{}),seconds:a.total-r,date:Date.now()}]:[])]};delete y.timer;return y});if(state.notifications)notify('Study session saved · शाबाश!');}
+function finish(){
+    const date=Date.now();
+    S(current=>{
+        const timer=current.timer;
+        if(!timer)return current;
+        const remaining=timer.running?Math.max(0,Math.min(timer.total,Math.ceil((timer.end-date)/1000))):timer.remaining;
+        const seconds=timer.total-remaining;
+        const next={...current};
+        delete next.timer;
+        if(seconds>0){
+            const entry={subject:timer.subject,chapter:timer.chapter||null,topic:timer.topic||null,seconds,date};
+            if(Array.isArray(timer.topics))entry.topics=timer.topics;
+            if(chapterTopics(entry.subject,entry.chapter).length)entry.reviewPending=true;
+            next.logs=[...current.logs,entry];
+        }
+        return next;
+    });
+}
+
+const [reviewTopics,setReviewTopics]=useState([]);
+const reviewIndex=logs.findIndex(entry=>entry.reviewPending);
+const review=logs[reviewIndex];
+const reviewChapterIndex=review?syllabus[review.subject]?.findIndex(([title])=>title===review.chapter):-1;
+const reviewOptions=review?chapterTopics(review.subject,review.chapter):[];
+const plannedTopics=review?.topic==='Entire chapter'?reviewOptions:review?.topics||[review?.topic];
+useEffect(()=>{setReviewTopics([])},[review?.date]);
+
+function saveReview(markTopics){
+    if(!review)return;
+    const coveredTopics=markTopics?reviewOptions.filter((_,i)=>reviewTopics.includes(i)):[];
+    S(current=>{
+        const entry=current.logs[reviewIndex];
+        if(!entry?.reviewPending||entry.date!==review.date)return current;
+        const updated={...entry,coveredTopics};
+        delete updated.reviewPending;
+        const revisedLogs=current.logs.slice();
+        revisedLogs[reviewIndex]=updated;
+        const done={...current.done};
+        if(reviewChapterIndex>=0){
+            for(const index of reviewTopics){
+                if(markTopics&&reviewOptions[index])done[key(entry.subject,reviewChapterIndex,index)]=true;
+            }
+        }
+        return {...current,logs:revisedLogs,done};
+    });
+    setReviewTopics([]);
+    notify(coveredTopics.length?'Session saved and roadmap updated.':'Study time saved.');
+}
+
+const reviewDialog=review?el('dialog',{
+    key:review.date,className:'studio-topic-dialog studio-session-review',
+    'aria-labelledby':'session-review-title',
+    ref:dialog=>{if(dialog?.isConnected&&!dialog.open)dialog.showModal()},
+    onCancel:event=>{event.preventDefault();saveReview(false)},
+},
+    el('h2',{id:'session-review-title'},'What did you cover?'),
+    el('p',{className:'muted'},review.subject+' · '+review.chapter+' · '+fmt(review.seconds/60)+' studied'),
+    el('p',null,'Your time is saved. Check the topics you finished to update your roadmap.'),
+    el('fieldset',{className:'review-topics'},
+        el('legend',null,'Covered topics'),
+        reviewOptions.map((name,index)=>{
+            const already=!!state.done[key(review.subject,reviewChapterIndex,index)];
+            const planned=plannedTopics.includes(name);
+            return el('label',{className:'review-topic',key:index},
+                el('input',{type:'checkbox',checked:reviewTopics.includes(index),
+                    onChange:event=>{
+                        const checked=event.target.checked;
+                        setReviewTopics(items=>checked?[...items,index]:items.filter(item=>item!==index));
+                    }}),
+                el('span',null,name),
+                already||planned?el('small',null,already?'Already checked':'Planned'):null);
+        })),
+    el('div',{className:'actions review-actions'},
+        btn('Save time only',()=>saveReview(false)),
+        el('button',{type:'button',className:'primary',disabled:!reviewTopics.length,
+            onClick:()=>saveReview(true)},'Save covered topics'))
+):null;
+
 useEffect(()=>{if(t?.running&&rem===0)finish()},[rem,t?.running]);
 function toggle(confirmed=false){if(!state.timer){if(confirmed!==true){PK(true);return}if(!chapter||!topics.length)return}N(Date.now());S(x=>{let a=x.timer;if(!a)a={total:duration*60,remaining:duration*60,subject:ss,chapter,topic,topics,running:true,end:Date.now()+duration*60000};else if(a.running)a={...a,running:false,remaining:Math.max(0,Math.ceil((a.end-Date.now())/1000))};else a={...a,running:true,end:Date.now()+a.remaining*1000};return {...x,timer:a}})}
  const hindi=word=>el('span',{lang:'hi',className:'studio-hindi'},word);
@@ -145,7 +222,7 @@ const phoneToday=el('section',{className:'phone-today','aria-label':'Today’s s
     el('div',{className:'phone-today-actions'},
         btn(t?'Open timer':'Start studying',()=>go('session'),'primary'),
         el('a',{href:'#roadmap'},'Study plan')));
-const dashboard=el('div',{className:'dashboard-page'},phoneToday,el('div',{className:'dashboard-intro'},el('div',null,el('div',{className:'eyebrow'},'YOUR STUDY SPACE'),el('h1',null,'Make today ',el('span',null,'count.')),el('p',{className:'studio-dashboard-goal'},fmt(today)+' studied today · '+fmt(goal)+' daily goal'),studyQuote()),btn(t?'Open timer':'Start studying',()=>go('session'),'primary')),sectionHeading('01 / TODAY','Your daily rhythm',el('span',null,'A little progress ',hindi('हर दिन'),'.')),el('div',{className:'grid section'},card('span7 daily-goal-card',el('div',{className:'row'},el('div',null,el('div',{className:'label'},'Today’s study'),el('div',{className:'metric'},fmt(today)),el('p',{className:'muted'},fmt(Math.max(0,goal-today))+' left to your daily goal')),h(Ring,{v:today/goal*100,c:'#83e2b4',text:Math.min(100,Math.round(today/goal*100))+'%'})),bar(Math.min(100,today/goal*100),'#83e2b4'),el('div',{className:'row daily-goal-setting'},el('span',{className:'phone-goal-label'},'Daily goal'),el('select',{value:goal,onChange:e=>S(x=>({...x,goal:+e.target.value})), 'aria-label':'Daily goal'},[30,60,120,180,240,360,480].map(m=>el('option',{value:m,key:m},fmt(m)+' goal'))),btn('Start studying',()=>go('session'),'primary'))),card('span5',el('div',{className:'label'},'Last seven days'),el('div',{className:'metric'},fmt(sum)),el('div',{className:'chart'},week.map(({d,m})=>el('div',{className:'day',key:dateKey(d),title:fmt(m)},el('span',null,Math.round(m)),el('i',{style:{height:Math.max(3,m/Math.max(goal,...week.map(x=>x.m))*95)+'px'}}),el('span',null,d.toLocaleDateString(undefined,{weekday:'short'}))))),el('small',{className:'muted'},week.filter(x=>x.m>0).length+' active days · minutes per day'))),sectionHeading('02 / NEXT STEP','Pick up where you left off','Start with your highest-priority unfinished chapter.'),el('div',{className:'section grid'},card('span7',el('div',{className:'label'},'Up next · estimated marks'),el('h2',{style:{marginTop:10}},next?next.c[0]:'All chapters complete'),el('p',{className:'muted'},next?next.s+' · '+next.estimatedMarks.toFixed(1)+' estimated marks · '+next.c[1].split(';').length+' topics':'Take time to revise.'),el('div',{className:'actions',style:{marginTop:20}},next?btn('Continue chapter',()=>jump(next.s,next.i),'primary'):null,btn('Full roadmap',()=>go('roadmap')))),card('span5',el('div',{className:'label'},'Roadmap completion'),el('div',{className:'metric'},total,' / ',all),bar(total/all*100,'#83e2b4'),el('p',{className:'muted'},'Chapters with every listed topic checked.'))),sectionHeading('03 / YOUR PROGRESS','See how far you’ve come.','Every topic counts.',el('a',{href:'#roadmap'},'Full roadmap →')),el('div',{className:'grid'},subjects),el('div',{className:'grid dashboard-score'},scoreCard),sectionHeading('04 / YOUR COMPANION','A little reward for your work.','Study tokens and XP, at your pace.'),el('div',{className:'grid'},rewardSummary),el('div',{className:'section'},el('h2',null,'Recent activity'),card('span12',logs.length?logs.slice(-7).reverse().map((l,i)=>el('div',{className:'row history-row',key:i},el('div',null,el('strong',null,l.subject),l.chapter?el('p',{className:'muted'},l.chapter+(l.topic?' · '+l.topic:'')):null),el('span',{className:'muted'},fmt(l.seconds/60)+' · '+new Date(l.date).toLocaleDateString()))):el('p',{className:'muted'},'Your completed study sessions will appear here.'))));
+const dashboard=el('div',{className:'dashboard-page'},phoneToday,el('div',{className:'dashboard-intro'},el('div',null,el('div',{className:'eyebrow'},'YOUR STUDY SPACE'),el('h1',null,'Make today ',el('span',null,'count.')),el('p',{className:'studio-dashboard-goal'},fmt(today)+' studied today · '+fmt(goal)+' daily goal'),studyQuote()),btn(t?'Open timer':'Start studying',()=>go('session'),'primary')),sectionHeading('01 / TODAY','Your daily rhythm',el('span',null,'A little progress ',hindi('हर दिन'),'.')),el('div',{className:'grid section'},card('span7 daily-goal-card',el('div',{className:'row'},el('div',null,el('div',{className:'label'},'Today’s study'),el('div',{className:'metric'},fmt(today)),el('p',{className:'muted'},fmt(Math.max(0,goal-today))+' left to your daily goal')),h(Ring,{v:today/goal*100,c:'#83e2b4',text:Math.min(100,Math.round(today/goal*100))+'%'})),bar(Math.min(100,today/goal*100),'#83e2b4'),el('div',{className:'row daily-goal-setting'},el('span',{className:'phone-goal-label'},'Daily goal'),el('select',{value:goal,onChange:e=>S(x=>({...x,goal:+e.target.value})), 'aria-label':'Daily goal'},[30,60,120,180,240,360,480].map(m=>el('option',{value:m,key:m},fmt(m)+' goal'))),btn('Start studying',()=>go('session'),'primary'))),card('span5',el('div',{className:'label'},'Last seven days'),el('div',{className:'metric'},fmt(sum)),el('div',{className:'chart'},week.map(({d,m})=>el('div',{className:'day',key:dateKey(d),title:fmt(m)},el('span',null,Math.round(m)),el('i',{style:{height:Math.max(3,m/Math.max(goal,...week.map(x=>x.m))*95)+'px'}}),el('span',null,d.toLocaleDateString(undefined,{weekday:'short'}))))),el('small',{className:'muted'},week.filter(x=>x.m>0).length+' active days · minutes per day'))),sectionHeading('02 / NEXT STEP','Pick up where you left off','Start with your highest-priority unfinished chapter.'),el('div',{className:'section grid'},card('span7',el('div',{className:'label'},'Up next · estimated marks'),el('h2',{style:{marginTop:10}},next?next.c[0]:'All chapters complete'),el('p',{className:'muted'},next?next.s+' · '+next.estimatedMarks.toFixed(1)+' estimated marks · '+next.c[1].split(';').length+' topics':'Take time to revise.'),el('div',{className:'actions',style:{marginTop:20}},next?btn('Continue chapter',()=>jump(next.s,next.i),'primary'):null,btn('Full roadmap',()=>go('roadmap')))),card('span5',el('div',{className:'label'},'Roadmap completion'),el('div',{className:'metric'},total,' / ',all),bar(total/all*100,'#83e2b4'),el('p',{className:'muted'},'Chapters with every listed topic checked.'))),sectionHeading('03 / YOUR PROGRESS','See how far you’ve come.','Every topic counts.',el('a',{href:'#roadmap'},'Full roadmap →')),el('div',{className:'grid'},subjects),el('div',{className:'grid dashboard-score'},scoreCard),sectionHeading('04 / YOUR COMPANION','A little reward for your work.','Study tokens and XP, at your pace.'),el('div',{className:'grid'},rewardSummary),el('div',{className:'section'},el('h2',null,'Recent activity'),card('span12',logs.length?logs.slice(-7).reverse().map((l,i)=>el('div',{className:'row history-row',key:i},el('div',null,el('strong',null,l.subject),l.chapter?el('p',{className:'muted'},l.chapter+(Array.isArray(l.coveredTopics)?(l.coveredTopics.length?' · Covered '+l.coveredTopics.join(', '):''):(l.topic?' · '+l.topic:''))):null),el('span',{className:'muted'},fmt(l.seconds/60)+' · '+new Date(l.date).toLocaleDateString()))):el('p',{className:'muted'},'Your completed study sessions will appear here.'))));
 const isRoad=['roadmap','class11','class12','shared'].includes(page), scope=page==='class11'?'Class 11':page==='class12'?'Class 12':page==='shared'?'Combined':'All chapters';
 const scoped=(s)=>syllabus[s].map((c,i)=>({c,i})).filter(({i})=>gradeVisible(s,i,isRoad?page:'roadmap',includeDeferred));
 const scopedCards=names.map((s,i)=>{const items=scoped(s),count=items.length,marks=items.reduce((a,{i})=>a+chapterMarks(s,i),0),done=items.reduce((a,{i})=>a+chapterCovered(s,i,state.done),0),complete=items.filter(({c,i})=>c[1].split(';').every((_,j)=>state.done[key(s,i,j)])).length;return card('span4 subject-card',el('div',{className:'row'},el('div',null,el('div',{className:'label'},s),el('div',{className:'metric'},complete,'/',count),el('div',{className:'muted'},'chapters completed')),h(Ring,{v:marks?done/marks*100:0,c:colors[i],text:Math.round(marks?done/marks*100:0)+'%'})),bar(marks?done/marks*100:0,colors[i]),el('div',{className:'row'},el('small',{className:'muted'},done.toFixed(1)+' / '+marks.toFixed(1)+' marks'),btn('Explore →',()=>{U(s);F('all');Q('');O(false)})))});
@@ -224,7 +301,7 @@ return el('div',{className:'app-shell page-'+page+' '+(immersive&&page==='sessio
             p==='session'&&t?.running?el('i',{className:'phone-timer-dot'}):null):null,
         el('span',{className:'phone-desktop-label'},desktop),
         phone?el('span',{className:'phone-tab-label'},phone):null);
-})),null)),el('main',{key:page,id:'app-main',tabIndex:-1},isRoad?roadmap:page==='session'?session:page==='rewards'?rewardPage:page==='account'?accountPage:page==='welcome'?welcome:dashboard,page==='welcome'?null:el('footer',null,el('p',{style:{marginTop:12}},'Chapter priorities and marks are estimates.'))),toast?el('div',{className:'toast',role:'status'},toast):null)}
+})),null)),el('main',{key:page,id:'app-main',tabIndex:-1},isRoad?roadmap:page==='session'?session:page==='rewards'?rewardPage:page==='account'?accountPage:page==='welcome'?welcome:dashboard,page==='welcome'?null:el('footer',null,el('p',{style:{marginTop:12}},'Chapter priorities and marks are estimates.'))),reviewDialog,toast?el('div',{className:'toast',role:'status'},toast):null)}
 // React 16 class lifecycle adapter for this component's local state/effects.
 let active=null;
 function hookState(initial){const a=active,i=a.cursor++;if(!(i in a.values))a.values[i]=typeof initial==='function'?initial():initial;return [a.values[i],v=>{const next=typeof v==='function'?v(a.values[i]):v;if(!Object.is(next,a.values[i])){a.values[i]=next;a.forceUpdate()}}]}
