@@ -91,7 +91,7 @@ function stage(){if(!data)return null;return data.line[growthStage(state(),data.
 function roaming(){const st=state(),id=pcLayout(st).active;if(ownerDex()&&id)return {id,name:(id<0?'Shiny ':'')+dexName(id)};return id&&id!==Number(st.pokemonStarter)?rewardLine(id)?.[0]||stage():stage()}
 function render(){const p=roaming();const revealed=ownerDex()||!!state().pokemonRevealed;const welcome=!location.hash||location.hash==='#welcome';dock.hidden=welcome;pet.hidden=welcome||!enabled||document.hidden||!revealed||!p;control.textContent=revealed&&p?p.name:'My Pokémon';sound.hidden=!enabled||!revealed;if(!p||pet.hidden)stop();if(p&&sprite.dataset.id!==String(p.id)){const traveling=motion||pendingWalk;sprite.dataset.id=p.id;setPortrait(sprite,p.id);sprite.alt=p.name;pet.setAttribute('aria-label',p.name+' · '+traitFor(p.id).title+'. Tap to see it move.');if(traveling)nap();}window.requestAnimationFrame?.(()=>{if(!motion)position(x);setMotionArt()}); if(dialog.open&&!revealing&&!panel.querySelector('.lottery-burst,.evolution-scene'))(mode==='surprise'?()=>{}:draw)();}
 async function load(){const seed=identity();if(seed===currentSeed&&(loading||data))return;currentSeed=seed;const serial=++loadSerial;data=null;loading=false;error='';const st=state(), cached=read('jee-pokemon-v1:'+seed);const known=knownLine(st.pokemonStarter||starterFor(seed));if(!st.pokemonRevealed||st.pokemonStarter&&knownLine(st.pokemonStarter)){data={line:known};render();if(state().pokemonRevealed)nap();window.dispatchEvent(new CustomEvent('jee-partner-ready'));return}if(cached?.line?.length){data=cached;render();if(state().pokemonRevealed)nap();window.dispatchEvent(new CustomEvent('jee-partner-ready'));return}loading=true;render();try{let s=await api('pokemon-species/'+pokemonCandidate(seed)+'/');let steps=0;while(s.evolves_from_species){if(++steps>8)throw Error('Invalid evolution chain');s=await api('pokemon-species/'+idOf(s.evolves_from_species.url)+'/')};const chain=await api('evolution-chain/'+idOf(s.evolution_chain.url)+'/');let root=chain.chain;const line=[];while(root){const id=idOf(root.species.url);line.push({id,name:id===s.id?nameOf(s):root.species.name.replace(/(^|-)([a-z])/g,(_,a,b)=>' '+b.toUpperCase()).trim()});const branches=root.evolves_to||[];root=branches.length?branches[pokemonSeed(seed+':'+id)%branches.length]:null;}if(serial!==loadSerial)return;data={line};put('jee-pokemon-v1:'+seed,data);}catch(e){if(serial===loadSerial)error='Could not reach the Pokédex. Connect to the internet and retry.'}finally{if(serial===loadSerial){loading=false;render();window.dispatchEvent(new CustomEvent('jee-partner-ready'));if(state().pokemonRevealed){if(!state().pokemonStarter&&data?.line?.length)window.dispatchEvent(new CustomEvent('jee-pokemon-reveal',{detail:{starter:data.line[0].id}}));nap()}}}}
-function draw(){panel.replaceChildren();const close=node('button','poke-close','×');close.setAttribute('aria-label','Close partner');close.onclick=()=>dialog.close();panel.append(close,node('div','poke-kicker','POKÉDEX'));const revealed=!!state().pokemonRevealed,p=stage(), xp=pokemonXP(state());if(ownerDex()){loadDex();panel.append(node('h2','','National Pokédex'),node('p','','Owner collection · every species and available form, including shiny variants.'));const toggle=node('button','poke-action',enabled?'Hide roaming partner':'Show roaming partner');toggle.onclick=()=>{enabled=!enabled;put('jee-pokemon-enabled',enabled);update()};panel.append(toggle);collectionView();return;}if(!revealed){panel.append(node('div','poke-ball reveal-ball'),node('h2','','A partner is waiting.'),node('p','','Meet your mystery companion.'));const b=node('button','poke-action',loading?'Connecting…':error?'Retry Pokédex':'Reveal my Pokémon');b.disabled=loading;b.onclick=async()=>{if(revealing)return;if(!data)await load();if(data){const seed=identity();revealing=true;const ball=panel.querySelector('.reveal-ball');ball?.classList.add('shaking');panel.querySelectorAll('button').forEach(x=>x.disabled=true);setTimeout(()=>{revealing=false;if(seed!==identity()){render();return}window.dispatchEvent(new CustomEvent('jee-pokemon-reveal',{detail:{starter:data.line[0].id}}));playCry(data.line[0].id);panel.classList.add('poke-reveal');setTimeout(()=>panel.classList.remove('poke-reveal'),650);render();nap();},still()?0:2000);}};panel.append(b);if(error)panel.append(node('p','poke-error',error));return}if(!p){panel.append(node('p','',loading?'Opening Pokédex…':error||'Partner data unavailable.'));const b=node('button','poke-action','Retry');b.onclick=load;panel.append(b);return}const img=node('img','poke-portrait');setPortrait(img,p.id);img.alt=p.name;panel.append(img,node('h2','',p.name),node('div','poke-kicker','#'+String(p.id).padStart(4,'0')+' · LV '+xp.level),node('p','','Study partner · '+(data.line.indexOf(p)===0?'Base stage':'Evolved stage')),traitNote(p.id));const meter=node('progress','poke-meter');meter.max=100;meter.value=xp.progress;meter.setAttribute('aria-label','Partner experience');panel.append(meter,node('p','',xp.progress+' / 100 XP · '+xp.xp+' lifetime XP'));drawGrowth(p); const toggle=node('button','poke-action',enabled?'Hide roaming partner':'Show roaming partner');toggle.onclick=()=>{enabled=!enabled;put('jee-pokemon-enabled',enabled);update()};panel.append(toggle);collectionView();const credits=node('details','poke-credit');credits.append(node('summary','','Sprite & sound credits'));const link=node('a','','PokéAPI species data, sprites and cries');link.href='https://github.com/PokeAPI/pokeapi';link.target='_blank';link.rel='noopener';const collab=node('a','','Directional pixel sprites: PMDCollab contributors (CC BY-NC 4.0)');collab.href='https://github.com/PMDCollab/SpriteCollab';collab.target='_blank';collab.rel='noopener';const authors=node('a','','Species sprite credits');authors.href='https://github.com/PMDCollab/SpriteCollab/blob/master/sprite/'+(pmdPaths[p.id]||String(Math.abs(p.id)).padStart(4,'0'))+'/credits.txt';authors.target='_blank';authors.rel='noopener';credits.append(link,collab,authors);panel.append(credits);}
+function draw(){panel.replaceChildren();const close=node('button','poke-close','×');close.setAttribute('aria-label','Close partner');close.onclick=()=>dialog.close();panel.append(close,node('div','poke-kicker','POKÉDEX'));const revealed=!!state().pokemonRevealed,p=stage(), xp=pokemonXP(state());if(ownerDex()){loadDex();panel.append(node('h2','','National Pokédex'),node('p','','Owner collection · every species and available form, including shiny variants.'));const toggle=node('button','poke-action',enabled?'Hide roaming partner':'Show roaming partner');toggle.onclick=()=>{enabled=!enabled;put('jee-pokemon-enabled',enabled);update()};panel.append(toggle);collectionView();return;}if(!revealed){panel.append(node('div','poke-ball reveal-ball'),node('h2','','A partner is waiting.'),node('p','','Meet your mystery companion.'));const b=node('button','poke-action',loading?'Connecting…':error?'Retry Pokédex':'Reveal my Pokémon');b.disabled=loading;b.onclick=async()=>{if(revealing)return;if(!data)await load();if(data){const seed=identity();revealing=true;const ball=panel.querySelector('.reveal-ball');ball?.classList.add('shaking');panel.querySelectorAll('button').forEach(x=>x.disabled=true);setTimeout(()=>{revealing=false;if(seed!==identity()){render();return}window.dispatchEvent(new CustomEvent('jee-pokemon-reveal',{detail:{starter:data.line[0].id}}));playCry(data.line[0].id);panel.classList.add('poke-reveal');setTimeout(()=>panel.classList.remove('poke-reveal'),650);render();nap();},still()?0:2000);}};panel.append(b);if(error)panel.append(node('p','poke-error',error));if(lotteryIds(state()).some(id=>giftPokemon.has(id)))collectionView();return}if(!p){panel.append(node('p','',loading?'Opening Pokédex…':error||'Partner data unavailable.'));const b=node('button','poke-action','Retry');b.onclick=load;panel.append(b);return}const img=node('img','poke-portrait');setPortrait(img,p.id);img.alt=p.name;panel.append(img,node('h2','',p.name),node('div','poke-kicker','#'+String(p.id).padStart(4,'0')+' · LV '+xp.level),node('p','','Study partner · '+(data.line.indexOf(p)===0?'Base stage':'Evolved stage')),traitNote(p.id));const meter=node('progress','poke-meter');meter.max=100;meter.value=xp.progress;meter.setAttribute('aria-label','Partner experience');panel.append(meter,node('p','',xp.progress+' / 100 XP · '+xp.xp+' lifetime XP'));drawGrowth(p); const toggle=node('button','poke-action',enabled?'Hide roaming partner':'Show roaming partner');toggle.onclick=()=>{enabled=!enabled;put('jee-pokemon-enabled',enabled);update()};panel.append(toggle);collectionView();const credits=node('details','poke-credit');credits.append(node('summary','','Sprite & sound credits'));const link=node('a','','PokéAPI species data, sprites and cries');link.href='https://github.com/PokeAPI/pokeapi';link.target='_blank';link.rel='noopener';const collab=node('a','','Directional pixel sprites: PMDCollab contributors (CC BY-NC 4.0)');collab.href='https://github.com/PMDCollab/SpriteCollab';collab.target='_blank';collab.rel='noopener';const authors=node('a','','Species sprite credits');authors.href='https://github.com/PMDCollab/SpriteCollab/blob/master/sprite/'+(pmdPaths[p.id]||String(Math.abs(p.id)).padStart(4,'0'))+'/credits.txt';authors.target='_blank';authors.rel='noopener';credits.append(link,collab,authors);panel.append(credits);}
 function drawGrowth(p){const g=growthProgress(state(),data.line);const section=node('section','evolution-progress');section.append(node('div','poke-kicker','GROW TOGETHER'));if(g.complete){section.append(node('p','',''+(data.line.length===1?'This partner has no further evolution.':'Final evolution reached.')));panel.append(section);return;}const next=data.line[g.stage+1];section.append(node('h3','','Next: '+next.name));const meter=node('progress','poke-meter');meter.max=100;meter.value=g.percent;meter.setAttribute('aria-label','Evolution progress');section.append(meter,node('p','',Math.min(g.hours,g.target.hours).toFixed(1)+' / '+g.target.hours+' hours · '+Math.min(g.days,g.target.days)+' / '+g.target.days+' study days'),node('p','growth-note','A study day counts after 30 saved minutes. Tokens still earn XP, but do not skip evolution milestones.'));if(g.ready){const b=node('button','poke-action evolution-action','Evolve '+p.name+' →');b.onclick=()=>startEvolution(p,next);section.append(b);}panel.append(section);}
 function startEvolution(old,next){if(revealing||!growthProgress(state(),data.line).ready)return;const seed=identity(),starter=state().pokemonStarter, line=data.line.slice(), expectedStage=growthStage(state(),line);revealing=true;stop();panel.replaceChildren();const scene=node('div','evolution-scene'),oldImg=node('img','evolution-old'),nextImg=node('img','evolution-new'),halo=node('div','evolution-halo');setPortrait(oldImg,old.id);oldImg.alt=old.name;setPortrait(nextImg,next.id);nextImg.alt=next.name;scene.append(halo,oldImg,nextImg);for(let i=0;i<8;i++){const spark=node('i','evo-spark','✦');spark.style.setProperty('--angle',i*45+'deg');scene.append(spark)}panel.append(node('div','poke-kicker','A NEW CHAPTER / कमाल!'),node('h2','','What? '+old.name+' is evolving!'),scene,node('p','','Your मेहनत made this possible.'));playCry(old.id);setTimeout(()=>{if(seed!==identity()||Number(state().pokemonStarter)!==Number(starter)||growthStage(state(),line)!==expectedStage){revealing=false;if(dialog.open)dialog.close();return;}window.dispatchEvent(new CustomEvent('jee-pokemon-evolve',{detail:{starter,line,expectedStage}}));revealing=false;panel.replaceChildren();const result=node('div','evolution-scene evolution-result'),img=node('img','poke-portrait');setPortrait(img,next.id);img.alt=next.name;result.append(img);panel.append(node('div','poke-kicker','EVOLUTION COMPLETE'),node('h2','','Congratulations!'),result,node('h3','',next.name),node('p','',old.name+' evolved into '+next.name+'.'));const b=node('button','poke-action','Continue');b.onclick=()=>{draw();nap();scheduleSurprise()};panel.append(b);playCry(next.id);render();nap();},still()?0:3000);}
 let pcBox=0,pcSelected=null;window.addEventListener('jee-dex-loaded',()=>{if(dialog.open)draw();render()});
@@ -254,7 +254,41 @@ function footsteps(){
     tone(hz,audio.currentTime,.055,.012,kind==='roll'?'triangle':'sine',hz*.65);
     stepTimer=setTimeout(footsteps,160+(140-traitFor(id).speed)*1.5);
 }
-function playCry(id){if(!soundOn||!unlocked||document.hidden||!id)return;try{cryAudio?.pause();const a=new Audio('https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/'+(id<=649?'legacy':'latest')+'/'+id+'.ogg');a.volume=.20;cryAudio=a;a.play().catch(()=>{if(id<=649&&cryAudio===a){a.src='https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/'+id+'.ogg';a.play().catch(()=>{})}})}catch{}};
+function playCry(id){
+    if(!soundOn||!unlocked||document.hidden||!id)return;
+    try{
+        cryAudio?.pause();
+        const root='https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/';
+        const clip=new Audio(root+(id<=649?'legacy':'latest')+'/'+id+'.ogg');
+        const peak=.20,maxSeconds=2.3;
+        let frame=0,stillLoading=true;
+        cryAudio=clip;
+        clip.volume=peak;
+        function stopMonitor(){
+            if(frame)cancelAnimationFrame(frame);
+            frame=0;
+        }
+        function monitor(){
+            frame=0;
+            if(cryAudio!==clip||clip.paused||clip.ended)return;
+            const end=Number.isFinite(clip.duration)?Math.min(maxSeconds,clip.duration):maxSeconds;
+            if(clip.currentTime>=end){clip.volume=0;clip.pause();return;}
+            const fadeFor=Math.min(.38,end*.4);
+            const fade=Math.min(1,(end-clip.currentTime)/fadeFor);
+            clip.volume=peak*fade*fade;
+            frame=requestAnimationFrame(monitor);
+        }
+        clip.addEventListener('playing',()=>{stillLoading=false;if(!frame)monitor()});
+        clip.addEventListener('pause',stopMonitor);
+        clip.addEventListener('ended',stopMonitor);
+        clip.play().catch(()=>{
+            if(id<=649&&stillLoading&&cryAudio===clip&&soundOn&&!document.hidden){
+                clip.src=root+'latest/'+id+'.ogg';
+                clip.play().catch(()=>{});
+            }
+        });
+    }catch{}
+}
 function unlockOnce(){if(unlocked||!soundOn)return;unlockAudio().then(()=>{if(unlocked&&!pet.hidden&&pet.dataset.state==='sleep')sleepSound()})}document.addEventListener('pointerdown',unlockOnce,{passive:true,capture:true});document.addEventListener('keydown',unlockOnce,{capture:true});
 sound.onclick=async()=>{soundOn=!soundOn;put('jee-pokemon-sound',soundOn);sound.textContent='Sound '+(soundOn?'on':'off');if(soundOn){await unlockAudio();if(pet.dataset.state==='sleep')sleepSound()}else{clearTimeout(stepTimer);cryAudio?.pause();}};
 function nap(){
@@ -267,11 +301,8 @@ function nap(){
     setMotionArt();
     const trait=traitFor(roaming()?.id||0);
     if(entering&&trait.kind==='doze')sleepSound();
-    if(!pet.hidden&&enabled&&!busy()&&!document.hidden&&!still()&&(ownerDex()||state().pokemonRevealed&&data)){
-        timer=setTimeout(()=>walk(),trait.kind==='doze'?35000:6500+Math.random()*6500);
-    }
 }
-async function walk(flee=false){
+async function walk(){
     if(pet.hidden||!enabled||busy()||document.hidden||still()||(!ownerDex()&&(!data||!state().pokemonRevealed)))return nap();
     if(motion||pendingWalk)return;
     const p=roaming();
@@ -279,7 +310,7 @@ async function walk(flee=false){
     stop();
     const trait=traitFor(p.id);
     const pace=Math.min(140,Math.max(15,trait.speed));
-    const distance=(flee?140:62)+pace*(flee?1.65:.9)+Math.random()*45;
+    const distance=100+pace*1.15+Math.random()*25;
     let target=clamp(x+direction*distance);
     if(Math.abs(target-x)<Math.min(40,distance/2)){
         target=clamp(x-direction*distance);
@@ -288,8 +319,8 @@ async function walk(flee=false){
     direction=target>x?1:-1;
     pet.style.setProperty('--facing',direction);
     sprite.style.setProperty('--direction',direction);
-    pet.className='pixel-cat poke-pet walk'+(flee?' flee':'')+(frames.hidden?'':' has-sheet');
-    pet.dataset.state=flee?'flee':'walk';
+    pet.className='pixel-cat poke-pet walk'+(frames.hidden?'':' has-sheet');
+    pet.dataset.state='walk';
     lastSleep=false;
     pendingWalk=true;
     const run=walkSerial;
@@ -304,7 +335,7 @@ async function walk(flee=false){
     const points=arc.map(([offset,y])=>({
         offset,transform:`translate3d(${x+delta*offset}px,${y*scale}px,0)`
     }));
-    const pxPerSecond=(39+pace*.61)*(flee?1.45:1);
+    const pxPerSecond=39+pace*.61;
     setTravelEffects(trait);
     motion=pet.animate(points,{duration:Math.max(850,Math.abs(delta)*1000/pxPerSecond),easing:'linear',fill:'forwards'});
     if(!['air','water','hover'].includes(trait.style.effect))footsteps();
@@ -316,6 +347,6 @@ async function walk(flee=false){
         nap();
     };
 }
-function update(){render();nap()}pet.onclick=()=>{if(!busy()){playCry(Math.abs(roaming()?.id||0));walk(true)}};window.addEventListener('jee-cat-feed',e=>{if(pet.hidden||busy())return;stop();pet.className='pixel-cat poke-pet eating';pet.dataset.state='eating';lastSleep=false;clearTimeout(stepTimer);setMotionArt();snack.textContent=shopItems.find(i=>i.id===e.detail?.id)?.emoji||'♡';timer=setTimeout(nap,2500)});window.addEventListener('jee-study-saved',()=>render());window.addEventListener('jee-pokemon-state',()=>{render();scheduleSurprise();window.dispatchEvent(new CustomEvent('jee-partner-ready'))});window.addEventListener('jee-account-status',()=>{if(identity()!==currentSeed){stop();clearTimeout(stepTimer);++artSerial;frameKey='';stopFrames();lastSleep=false;cryAudio?.pause();if(dialog.open)dialog.close();revealing=false;data=null;render();if(state().pokemonRevealed||dialog.open)load()}else render();});window.addEventListener('hashchange',()=>{update();scheduleSurprise()});window.addEventListener('jee-year-confirmed',scheduleSurprise);window.addEventListener('jee-preferences-closed',scheduleSurprise);document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(stepTimer);cryAudio?.pause();stopFrames();frameKey='';}update()});window.addEventListener('resize',()=>{position(x);setMotionArt()});new MutationObserver(update).observe(document.documentElement,{attributes:true,attributeFilter:['data-studying']});reduced.addEventListener?.('change',update);window.addEventListener('jee-motion-change',update);position(x);render();if(state().pokemonRevealed)load();scheduleSurprise();
+function update(){render();nap()}pet.onclick=()=>{if(!busy()){playCry(Math.abs(roaming()?.id||0));walk()}};window.addEventListener('jee-cat-feed',e=>{if(pet.hidden||busy())return;stop();pet.className='pixel-cat poke-pet eating';pet.dataset.state='eating';lastSleep=false;clearTimeout(stepTimer);setMotionArt();snack.textContent=shopItems.find(i=>i.id===e.detail?.id)?.emoji||'♡';timer=setTimeout(nap,2500)});window.addEventListener('jee-study-saved',()=>render());window.addEventListener('jee-pokemon-state',()=>{render();scheduleSurprise();window.dispatchEvent(new CustomEvent('jee-partner-ready'))});window.addEventListener('jee-account-status',()=>{if(identity()!==currentSeed){stop();clearTimeout(stepTimer);++artSerial;frameKey='';stopFrames();lastSleep=false;cryAudio?.pause();if(dialog.open)dialog.close();revealing=false;data=null;render();if(state().pokemonRevealed||dialog.open)load()}else render();});window.addEventListener('hashchange',()=>{update();scheduleSurprise()});window.addEventListener('jee-year-confirmed',scheduleSurprise);window.addEventListener('jee-preferences-closed',scheduleSurprise);document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(stepTimer);cryAudio?.pause();stopFrames();frameKey='';}update()});window.addEventListener('resize',()=>{position(x);setMotionArt()});new MutationObserver(update).observe(document.documentElement,{attributes:true,attributeFilter:['data-studying']});reduced.addEventListener?.('change',update);window.addEventListener('jee-motion-change',update);position(x);render();if(state().pokemonRevealed)load();scheduleSurprise();
 })();
 

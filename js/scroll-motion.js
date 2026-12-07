@@ -13,12 +13,16 @@
         '.dashboard-page .section-heading',
         '.dashboard-page .card',
         '.roadmap-page .priority-group',
+        '.roadmap-page .ranked-topic-list',
+        '.focus-page .card',
         '.reward-page .card',
         '.account-page .card'
     ].join(',');
-    const scanTargets = '.studio-hero,.studio-motion-showcase,' + revealItems;
-    const reached = new WeakSet();
-    const pending = new Set();
+    const scanTargets = '.studio-hero,.studio-motion-showcase,.studio-credit,' + revealItems;
+    let arrivals = new Map();
+    let currentPage = null;
+    let scrollFloor = 0;
+    let hasScrolled = false;
     let hero = null;
     let showcase = null;
     let stage = null;
@@ -33,6 +37,8 @@
     let activeStep = null;
     let timerText = null;
     let xpText = null;
+    let credit = null;
+    let creditPass = null;
 
     const enabled = () => !reduceMotion.matches && root.dataset.motion !== 'off';
     const clamp = progress => Math.min(1, Math.max(0, progress));
@@ -41,18 +47,6 @@
         refreshNeeded = refreshNeeded || refresh;
         if (!frame && !document.hidden) frame = window.requestAnimationFrame(update);
     }
-
-    const entries = typeof IntersectionObserver === 'function' ?
-        new IntersectionObserver(items => {
-            if (!enabled()) return;
-            for (const item of items) {
-                if (!item.isIntersecting) continue;
-                entries.unobserve(item.target);
-                pending.delete(item.target);
-                reached.add(item.target);
-                item.target.classList.add('studio-arrived');
-            }
-        }, { rootMargin: '0px 0px -6% 0px', threshold: 0.06 }) : null;
 
     const sizeChanges = typeof ResizeObserver === 'function' ?
         new ResizeObserver(() => schedule(true)) : null;
@@ -72,6 +66,18 @@
     }
 
     function refresh() {
+        const page = app.querySelector('#app-main');
+        if (currentPage !== page) {
+            currentPage = page;
+            scrollFloor = window.scrollY;
+            hasScrolled = false;
+            arrivals = new Map();
+        }
+        const nextCredit = app.querySelector('.studio-credit');
+        if (credit !== nextCredit) {
+            credit = nextCredit;
+            creditPass = null;
+        }
         const nextHero = app.querySelector('.studio-hero');
         const nextShowcase = app.querySelector('.studio-motion-showcase');
         const nextStage = nextShowcase?.querySelector('.studio-motion-stage') || null;
@@ -94,19 +100,12 @@
             });
         }
 
-        if (entries) {
-            for (const item of pending) {
-                if (item.isConnected) continue;
-                entries.unobserve(item);
-                pending.delete(item);
+        for (const item of arrivals.keys()) if(!item.isConnected)arrivals.delete(item);
+        for (const item of app.querySelectorAll(revealItems)) {
+            if (!arrivals.has(item)) {
+                const alreadyVisible = item.getBoundingClientRect().top < window.innerHeight-12;
+                arrivals.set(item,alreadyVisible?1:null);
             }
-            app.querySelectorAll(revealItems).forEach((item, index) => {
-                if (pending.has(item) || reached.has(item)) return;
-                const delay = item.classList.contains('studio-feature') ? index * 85 : (index % 3) * 42;
-                item.style.setProperty('--studio-arrival-delay', delay + 'ms');
-                entries.observe(item);
-                pending.add(item);
-            });
         }
         measureStage();
     }
@@ -119,18 +118,44 @@
             refresh();
         }
 
-        // Measure first so styling updates cannot force a layout between reads.
+        scrollFloor=Math.min(scrollFloor,window.scrollY);
+        hasScrolled=hasScrolled||window.scrollY-scrollFloor>=28;
+        if(!hasScrolled)return;
+        const viewport = window.innerHeight;
+        const arrivalsChanged=[];
+        for(const [item,previous] of arrivals){
+            if(previous===1)continue;
+            const top=item.getBoundingClientRect().top-(previous===null?0:22*(1-previous));
+            if(top>=viewport-12&&previous===null)continue;
+            const progress=clamp((viewport-12-top)/Math.min(160,viewport*.24));
+            if(progress!==previous)arrivalsChanged.push([item,progress]);
+        }
         const heroRect = hero?.getBoundingClientRect();
         const showcaseRect = showcase?.getBoundingClientRect();
+        const creditRect = credit?.getBoundingClientRect();
+        for(const [item,progress] of arrivalsChanged){
+            arrivals.set(item,progress);
+            item.classList.add('studio-arrived');
+            item.style.setProperty('--studio-arrival',progress.toFixed(4));
+        }
+        if (creditRect?.height) {
+            const scroll = document.scrollingElement;
+            const remaining = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight;
+            const revealDistance = Math.max(1,(credit.parentElement?.offsetHeight||creditRect.height)*.9);
+            const progress = clamp(1 - remaining / revealDistance).toFixed(4);
+            if (progress !== creditPass) {
+                creditPass = progress;
+                credit.style.setProperty('--credit-progress',progress);
+            }
+        }
         if (heroRect?.height) {
-            const progress = clamp(-heroRect.top / (heroRect.height * 0.86)).toFixed(4);
+            const progress = clamp((window.scrollY-scrollFloor-28) / (heroRect.height * 0.78)).toFixed(4);
             if (progress !== heroPass) {
                 heroPass = progress;
                 hero.style.setProperty('--studio-hero-pass', progress);
             }
         }
         if (!showcaseRect?.height) return;
-        const viewport = window.innerHeight;
         const anchor = stickyStage ? stageTop : viewport * 0.53;
         const distance = stickyStage ?
             showcaseRect.height - stageHeight : Math.min(showcaseRect.height * 0.7, viewport * 0.76);
@@ -169,14 +194,21 @@
         }
         if (frame) window.cancelAnimationFrame(frame);
         frame = 0;
-        entries?.disconnect();
-        pending.clear();
+        for(const item of arrivals.keys()){
+            item.classList.remove('studio-arrived');
+            item.style.removeProperty('--studio-arrival');
+        }
+        arrivals.clear();
+        hasScrolled=false;
+        scrollFloor=window.scrollY;
         sizeChanges?.disconnect();
         showcase?.removeAttribute('data-motion-sticky');
         showcase?.removeAttribute('data-motion-step');
         showcase?.style.removeProperty('--studio-scroll-progress');
         showcase?.style.removeProperty('--studio-focus-progress');
         showcase?.style.removeProperty('--studio-grow-progress');
+        credit?.style.removeProperty('--credit-progress');
+        creditPass = null;
         if (timerText) timerText.textContent = '25:00';
         if (xpText) xpText.textContent = '+25 XP';
         steps.forEach(step => {

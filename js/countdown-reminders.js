@@ -37,7 +37,7 @@
             if (await Notification.requestPermission() !== 'granted') return 'Allow notifications in your browser or use calendar alerts.';
             if (navigator.serviceWorker && location.protocol !== 'file:') {
                 try {
-                    await navigator.serviceWorker.register('/countdown-worker.js', {scope:'/'});
+                    await navigator.serviceWorker.register('./sw.js');
                     await navigator.serviceWorker.ready;
                 } catch { /* Desktop browsers can show alerts directly. */ }
             }

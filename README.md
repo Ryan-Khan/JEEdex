@@ -10,6 +10,10 @@
 
 ## Current release
 
+v8.8 adds the Chemistry branch cards, a subtopic ranking view, and a compact scroll-reveal footer. On Android, use the install banner to launch JEEdex fullscreen from the home screen. Signed-in progress syncs when the app reopens.
+
+The [marks research coverage report](docs/marks-research/JEEdex-Marks-Coverage.md) documents the 2002–2026 inventory and separate topic sample.
+
 The Countdown timer runs a planned session. Endless counts up until you stop it. Both modes ask for a subject and chapter, let you check in when paused, and save a topic review at the end. Countdown reminder settings are under Account.
 
 Production uses a split static site. The entry point is `index.html`, the React app is in `js/app.js`, and the theme is in `studio.css`. Serve the repository root with any static HTTP server to run it locally.

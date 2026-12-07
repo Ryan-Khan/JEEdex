@@ -3,13 +3,12 @@
 (()=>{
     const ua=navigator.userAgent;
     const apple=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-    const android=/Android/i.test(ua);
+    const android=navigator.userAgentData?.platform==='Android'||/Android/i.test(ua);
     if((!apple&&!android)||!window.isSecureContext||!/^https?:$/.test(location.protocol))return;
 
     const root=document.documentElement;
-    const standalone=matchMedia('(display-mode: standalone)');
-    const preference='jeedex-install-prompt-v1';
-    let installed=false, deferredPrompt=null, active=false, installing=false;
+    const standalone=matchMedia('(display-mode: standalone), (display-mode: fullscreen)');
+    let installed=false, deferredPrompt=null, active=true, installing=false;
     const panel=document.createElement('aside');
     panel.className='mobile-install';
     panel.hidden=true;
@@ -23,9 +22,6 @@
     const action=panel.querySelector('.mobile-install-action');
     const close=panel.querySelector('.mobile-install-close');
     const isInstalled=()=>installed||standalone.matches||navigator.standalone===true;
-    const remember=()=>{
-        try{localStorage.setItem(preference,'dismissed')}catch{}
-    };
     function render(){
         root.toggleAttribute('data-mobile-install',!isInstalled());
         panel.hidden=!active||isInstalled()||installing;
@@ -38,7 +34,6 @@
     }
     function dismiss(){
         active=false;
-        remember();
         render();
     }
     close.addEventListener('click',dismiss);
@@ -47,11 +42,12 @@
         if(!prompt||installing||isInstalled())return;
         deferredPrompt=null;
         installing=true;
+        render();
         try{
             await prompt.prompt();
             const {outcome}=await prompt.userChoice;
             if(outcome==='accepted')installed=true;
-            dismiss();
+            if(installed)dismiss();
         }catch{
             // The browser may revoke an install event. Show the menu instructions.
             active=true;
@@ -72,13 +68,12 @@
     });
     if(standalone.addEventListener)standalone.addEventListener('change',render);
     else standalone.addListener(render);
-    window.jeeMobileInstall={open(){
+    window.jeeMobileInstall={android,open(){
         if(isInstalled())return;
         active=true;
         render();
         close.focus({preventScroll:true});
     }};
-    try{active=!localStorage.getItem(preference)}catch{active=true}
     render();
 })();
 

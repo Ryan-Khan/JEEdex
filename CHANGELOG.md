@@ -1,5 +1,31 @@
 # JEEdex changelog
 
+## v8.8 · Chemistry branches, mobile sync, and scroll polish
+
+### Study plan and Focus
+
+- Chemistry opens a progress-card picker for Organic, Inorganic, Physical, and Combined Chemistry. It follows the current Class 11, Class 12, or Combined grade filter.
+- Topics by marks sorts subtopics from highest to lowest using the current estimates. Tap anywhere on a checklist row to check it.
+- Skip check-in closes the pause review while keeping the timer paused. The final review is still available.
+
+### Mobile app and sync
+
+- Android shows the install banner on open. The installed app requests fullscreen.
+- Pull down at the top to refresh. Signed-in progress syncs on refresh, on reopen, and every six hours while JEEdex is open.
+- Refreshing and reopening preserve the active timer. Cloud gifts merge into the local collection independently of unsynced study progress.
+
+### Design and Pokémon
+
+- Decorative motion waits for scrolling. The compact footer holds **Made by @tiggerthetiger** before it reveals **ry@n <3** on the final part of the scroll.
+- Focus includes **फ़ोकस**, **फ़ोकस सेशन**, and **टाइमर**. Additional Hindi highlights appear in the study copy.
+- The Poké Ball appears after Google sign-in for accounts with an unrevealed starter. Pokémon move only when tapped, and longer cries fade by 2.3 seconds.
+- Usernames remain unique regardless of capitalization.
+
+### Past-paper marks research
+
+The repository includes a 2002–2026 paper inventory, coverage report, and sample marks from 108 shifts. These are research files. The live subtopic model keeps its current estimates until the full set of papers is verified and mapped to the study checklist.
+
+
 ## v8.7 · Endless study sessions
 
 - Start an Endless session by choosing the subject and chapter. Pause, resume, or stop whenever you want.
