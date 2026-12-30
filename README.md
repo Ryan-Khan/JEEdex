@@ -1,3 +1,23 @@
+<!-- rk-archival-hero -->
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/readme/banner-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/readme/banner-light.svg" />
+    <img alt="JEEdex — Mobile-First JEE Main Study PWA" src="assets/readme/banner-light.svg" width="100%" />
+  </picture>
+</p>
+<p align="center">
+  <a href="https://jeedex.vercel.app"><img src="https://img.shields.io/badge/Live-Vercel%20PWA-9b4b22.svg?style=flat-square" alt="Live App" /></a> <img src="https://img.shields.io/badge/Stack-React%20%2B%20Workers-254032.svg?style=flat-square" alt="React PWA" /> <a href="https://github.com/Ryan-Khan/JEEdex/releases"><img src="https://img.shields.io/github/v/release/Ryan-Khan/JEEdex?style=flat-square&color=1b2d24" alt="Releases" /></a>
+</p>
+<p align="center">
+  <a href="https://ryan-khan.github.io/"><strong>Portfolio &amp; Live Trials</strong></a> &middot; <a href="https://github.com/Ryan-Khan"><strong>@Ryan-Khan</strong></a> &middot; <a href="https://jeedex.vercel.app"><strong>Launch Live App ↗</strong></a>
+</p>
+<p align="center">
+  <img src="assets/readme/preview.webp" alt="JEEdex mobile Today and Focus mode screenshots" width="92%" style="border-radius:10px;" />
+</p>
+
+---
+
 # JEEdex
 
 **A JEE Main study planner, focus timer, and pixel-art companion in one web app.**
