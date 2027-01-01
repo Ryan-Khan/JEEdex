@@ -1,0 +1,10 @@
+[[workload]]
+name = "scoring"
+run = ["node", "-e", "const fs=require('fs'),vm=require('vm');const src=fs.readFileSync('js/syllabus.js','utf8')+'\\n'+fs.readFileSync('js/scoring.js','utf8')+'\\nconst done={};Object.keys(syllabus).forEach(s=>syllabus[s].forEach((c,i)=>c[1].split(String.fromCharCode(59)).forEach((_,j)=>done[s+String.fromCharCode(58)+i+String.fromCharCode(58)+j]=(i+j)%2===0)));let sum=0;for(let k=0;k<4000;k++)for(const s of Object.keys(syllabus))sum+=coverage(s,done);console.log(sum.toFixed(10));';vm.runInThisContext(src);"]
+
+[checks]
+test = ["node", "--check", "js/scoring.js"]
+
+[proof]
+runs = 11
+min_gain = "3%"

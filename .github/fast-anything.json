@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "runs": 7,
+  "timeout": 30,
+  "workloads": [
+    {
+      "id": "scoring",
+      "workload": "scoring",
+      "maxIncreasePercent": { "time": 25, "memory": 25 }
+    }
+  ]
+}
